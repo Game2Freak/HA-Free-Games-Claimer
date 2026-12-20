@@ -6,15 +6,33 @@
 <title>Free Games Browser</title>
 <style>
 body {background:#17212b;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0;display:grid;min-height:100vh;place-items:center}
-main {width:min(90%,36rem);box-sizing:border-box;padding:2rem;background:#243444;border-radius:16px}
-a {display:inline-block;background:#55c1ed;color:#10222d;padding:.8rem 1.2rem;border-radius:8px;text-decoration:none;font-weight:650}
+main {width:min(94%,36rem);box-sizing:border-box;padding:1.5rem;background:#243444;border-radius:16px;margin:1rem 0}
+a {color:#83d8f7}
+a#desktop {display:inline-block;background:#55c1ed;color:#10222d;padding:.8rem 1.2rem;border-radius:8px;text-decoration:none;font-weight:650}
 p {line-height:1.55}
+section {border-top:1px solid #526273;margin-top:1.25rem;padding-top:1rem}
+#health {font-weight:650}
+#health[data-state="good"] {color:#a6edb5}
+#health[data-state="bad"] {color:#ffb3a9}
+small {color:#c5d2df}
 </style>
 </head><body><main>
 <h1>Free Games Browser</h1>
 <p>Open your persistent Chromium desktop to install the official extension, sign in to your game stores and manage your settings.</p>
 <a id="desktop" href="vnc.html?autoconnect=true&amp;resize=scale&amp;path=websockify">Open browser desktop</a>
-<p>Only trusted Home Assistant administrators should access this desktop. To return here, use the Home Assistant sidebar.</p>
+<section>
+<h2>Desktop health</h2>
+<p id="health" role="status">Checking desktop processes…</p>
+<p id="checked"></p>
+<ul id="components"></ul>
+<small>Process health only. Store sign-ins, scheduled checks and successful claims must be verified in the Free Game Claimer extension.</small>
+</section>
+<section>
+<h2>Credits</h2>
+<p>Powered by the original <a href="https://github.com/spin311/epic-free-games-claim" target="_blank" rel="noopener noreferrer">Free Game Claimer</a> extension by <a href="https://github.com/spin311" target="_blank" rel="noopener noreferrer">spin311</a> and contributors. This is an unofficial Home Assistant browser wrapper.</p>
+<p><a href="https://github.com/sponsors/spin311" target="_blank" rel="noopener noreferrer">Support the original developer</a> · <a href="https://github.com/spin311/epic-free-games-claim/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Upstream licence</a></p>
+</section>
+<p><small>Only trusted Home Assistant administrators should access this desktop. To return here, use the Home Assistant sidebar.</small></p>
 </main>
 <script>
 const url = new URL('vnc.html', location.href);
@@ -24,5 +42,40 @@ url.searchParams.set('host', '');
 url.searchParams.set('port', '0');
 url.searchParams.set('path', 'websockify');
 document.getElementById('desktop').href = url.href;
+const health = document.getElementById('health');
+const checked = document.getElementById('checked');
+const list = document.getElementById('components');
+const expected = ['X display', 'window manager', 'local VNC', 'local WebSocket bridge', 'Ingress', 'Chromium'];
+async function refreshHealth() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+        const response = await fetch(new URL('desktop-status.json', location.href), {cache: 'no-store', signal: controller.signal});
+        if (!response.ok) throw new Error('Status unavailable');
+        const status = await response.json();
+        const stamp = status.checked_at * 1000;
+        const serverTime = Date.parse(response.headers.get('Date') || '');
+        const age = (Number.isFinite(serverTime) ? serverTime : Date.now()) - stamp;
+        if (!Number.isFinite(age) || age > 30000 || age < -30000) throw new Error('Stale status');
+        const healthy = expected.every(name => status.components[name] === true);
+        health.textContent = healthy ? 'All desktop processes running' : 'One or more desktop processes not running';
+        health.dataset.state = healthy ? 'good' : 'bad';
+        checked.textContent = 'Last process check: ' + new Date(stamp).toLocaleString();
+        list.replaceChildren(...expected.map(name => {
+            const item = document.createElement('li');
+            item.textContent = name + ': ' + (status.components[name] === true ? 'Running' : 'Not confirmed');
+            return item;
+        }));
+    } catch (error) {
+        health.textContent = 'Desktop status unavailable or stale — check the add-on logs.';
+        health.dataset.state = 'bad';
+        checked.textContent = '';
+        list.replaceChildren();
+    } finally {
+        clearTimeout(timeout);
+        setTimeout(refreshHealth, 5000);
+    }
+}
+refreshHealth();
 </script>
 </body></html>
