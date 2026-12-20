@@ -1,4 +1,5 @@
 """Start a persistent browser desktop without changing Chromium's security settings."""
+import json
 import os
 import secrets
 import signal
@@ -11,6 +12,7 @@ HOME = Path("/data/home")
 PROFILE = HOME / "chromium"
 RUNTIME = Path("/run/browser")
 AUTH = RUNTIME / "Xauthority"
+STATUS = Path("/usr/share/novnc/desktop-status.json")
 DISPLAY = ":0"
 STORE = "https://chromewebstore.google.com/detail/free-game-claimer-for-ste/mndghaafpgiinfecbbbcppppiblmjepk"
 children = []
@@ -41,6 +43,15 @@ def start(name, args, *, browser_user=False):
                             env=browser_env(), start_new_session=True)
     children.append((name, proc))
     return proc
+
+def publish_status():
+    # This is process health only; never read browser profiles or account data.
+    data = {"checked_at": time.time(),
+            "components": {name: proc.poll() is None for name, proc in children}}
+    temp = STATUS.with_suffix(".tmp")
+    temp.write_text(json.dumps(data), encoding="utf-8")
+    temp.chmod(0o644)
+    temp.replace(STATUS)
 
 def wait_display():
     for _ in range(100):
@@ -74,6 +85,7 @@ def cleanup():
 def main():
     signal.signal(signal.SIGTERM, stop_requested)
     signal.signal(signal.SIGINT, stop_requested)
+    STATUS.unlink(missing_ok=True)
     for directory in (HOME, PROFILE, RUNTIME):
         owned_dir(directory)
     AUTH.touch(mode=0o600, exist_ok=True)
@@ -100,10 +112,14 @@ def main():
     if first_start:
         args.append(STORE)
     start("Chromium", args, browser_user=True)
+    next_status = 0
     while not stopping:
         for name, proc in children:
             if proc.poll() is not None:
                 raise RuntimeError(f"{name} exited ({proc.returncode}); see logs above")
+        if time.monotonic() >= next_status:
+            publish_status()
+            next_status = time.monotonic() + 5
         time.sleep(1)
 
 if __name__ == "__main__":
@@ -114,5 +130,6 @@ if __name__ == "__main__":
         log(f"Desktop stopped: {exc}")
         status = 0 if stopping else 1
     finally:
+        STATUS.unlink(missing_ok=True)
         cleanup()
     raise SystemExit(status)
