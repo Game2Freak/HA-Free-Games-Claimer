@@ -59,3 +59,9 @@ directory, copy the entire free-games-desktop directory into that local add-on
 directory (typically /addons). Reload the app store and look in Local apps.
 The local directory route is optional; uploading a repository is usually easier
 for a phone-only setup.
+
+## Credits and support upstream
+
+The original [Free Game Claimer](https://github.com/spin311/epic-free-games-claim) browser extension is developed by [spin311](https://github.com/spin311) and its [contributors](https://github.com/spin311/epic-free-games-claim/graphs/contributors). They deserve credit for the store integrations, scheduling and game-claiming functionality. This independent Home Assistant wrapper only hosts the browser; it is not an official upstream product.
+
+Please consider [sponsoring the original developer](https://github.com/sponsors/spin311), starring the original repository or reviewing the extension in its official store. The upstream extension is licensed under [GPL-3.0](https://github.com/spin311/epic-free-games-claim/blob/main/LICENSE).
