@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Apply the maintained reporting overlay to a clean upstream checkout, or fail closed."""
+import argparse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6rsB5qKWQZt3kfO/YtZLee/8vCbpzKzRfIlAwBPuiUMCqUmyTcC7LnSPvN0qIXdPgAcMAi9WfFfRR0pa/Tcm7naiRxK4lJrYR4/fnmvweaL7oNcBGjByqTlXGExRip/nWhz7AekQv2RdpQTfoeq7xLE3QoFXqZeL468qzQFfjL4fQ1caia8wMcNdb+DvvwvdebWpTLoYcP3wz1oFiz2AvXP/BFUrAjn70skb0vmzf+X1i+GO+p/vtn19ffrq/Cn2nhGhZpWEm+NeAC3Oco7XFLM/9h+icS1E+CIMjhqXmLDGX1YO+aCc+9G5WMVumYibPDww+5MnsLZlZgx1f/VxwIDAQAB"
+
+def replace_once(text, before, after):
+    if text.count(before) != 1:
+        raise ValueError(f"Upstream compatibility anchor changed: {before!r}")
+    return text.replace(before, after, 1)
+
+def plan(root):
+    src = root / "wxt-dev-wxt"
+    checks = {
+        "entrypoints/utils/loginState.ts": ["epicLoggedIn","steamLoggedIn","gogLoggedIn","indieGalaLoggedIn","primeGamingLoggedIn"],
+        "entrypoints/utils/health.ts": ["epicHealth","steamHealth","gogHealth","indieGalaHealth","primeGamingHealth","lastOkAt","lastError","ClaimHealth"],
+        "entrypoints/utils/claimHistory.ts": ['"claimHistory"', "claimedAt", "title", "platform"],
+        "entrypoints/utils/newGames.ts": ['"lastCheckAt"'],
+        "entrypoints/utils/confirmedClaims.ts": ['"counter"'],
+        "entrypoints/utils/scheduling.ts": ["ALARM_NAME", "FIRST_CLAIM_ALARM", "OFFLINE_RETRY_ALARM"],
+    }
+    for rel, anchors in checks.items():
+        data = (src / rel).read_text()
+        if any(a not in data for a in anchors):
+            raise ValueError(f"Upstream data contract changed: {rel}")
+    changes = {}
+    manifest = src / "wxt.config.ts"
+    data = manifest.read_text()
+    if "key:" in data:
+        raise ValueError("Review existing manifest key before applying")
+    data = replace_once(data, "name: '__MSG_extName__',", "name: 'Free Game Claimer (HA Monitor)',\n    key: '"+PUBLIC_KEY+"',")
+    data = replace_once(data, "optional_permissions: ['notifications'],", "optional_permissions: ['notifications', 'nativeMessaging'],")
+    changes[manifest] = data
+    background = src / "entrypoints/background.ts"
+    changes[background] = 'import {installHAMonitor} from "./utils/haBridge";\n' + replace_once(background.read_text(), "async main() {", "async main() {\n    installHAMonitor();")
+    popup = src / "entrypoints/popup/App.tsx"
+    changes[popup] = 'import MonitorSwitch from "../utils/haMonitorSwitch";\n' + replace_once(popup.read_text(), "<Footer/>", "<MonitorSwitch/>\n            <Footer/>")
+    for source, dest in [("snapshot.ts","haSnapshot.ts"), ("bridge.ts","haBridge.ts"), ("MonitorSwitch.tsx","haMonitorSwitch.tsx")]:
+        target = src / "entrypoints/utils" / dest
+        if target.exists():
+            raise ValueError(f"Overlay already exists: {target}")
+        changes[target] = (ROOT / source).read_text()
+    return changes
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("upstream",type=Path)
+    parser.add_argument("--apply",action="store_true")
+    args = parser.parse_args()
+    changes = plan(args.upstream)
+    if args.apply:
+        for path, content in changes.items():
+            path.write_text(content)
+    print(f"{'Applied' if args.apply else 'Verified'} {len(changes)} overlay files")

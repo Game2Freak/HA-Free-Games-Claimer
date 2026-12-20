@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Local native messaging receiver; runs as the browser user, never root."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import struct
+import sys
+import tempfile
+from datetime import datetime
+from prepare import PUBLIC_KEY
+
+HOST = "org.hafreegames.monitor"
+ID = "".join(chr(ord("a")+int(n,16)) for n in hashlib.sha256(base64.b64decode(PUBLIC_KEY)).hexdigest()[:32])
+ORIGIN = f"chrome-extension://{ID}/"
+STORES = {"epic","steam","gog","indiegala","prime"}
+MAX = 256 * 1024
+
+def fields(value, expected):
+    if not isinstance(value, dict) or set(value) != set(expected):
+        raise ValueError("Unexpected report fields")
+
+def stamp(value, optional=True):
+    if value is None and optional: return
+    if not isinstance(value,str) or len(value)>32:
+        raise ValueError("Invalid timestamp")
+    parsed = datetime.fromisoformat(value.replace("Z","+00:00"))
+    if parsed.tzinfo is None: raise ValueError("Missing timezone")
+
+def validate(value):
+    fields(value, ["schema","reportedAt","lastCheckAt","nextCheckAt","confirmedCount","libraryHistory","stores"])
+    if type(value["schema"]) is not int or value["schema"] != 1: raise ValueError("Unsupported schema")
+    stamp(value["reportedAt"],False)
+    for key in ("lastCheckAt","nextCheckAt"): stamp(value[key])
+    number=value["confirmedCount"]
+    if number is not None and (type(number) is not int or not 0 <= number <= 9007199254740991): raise ValueError("Invalid count")
+    fields(value["stores"], STORES)
+    for row in value["stores"].values():
+        fields(row,["enabled","login","check","claim"])
+        if type(row["enabled"]) is not bool or row["login"] not in ("signed_in","signed_out","unknown"): raise ValueError("Invalid store")
+        for status in (row["check"],row["claim"]):
+            fields(status,["state","lastOkAt","lastErrorAt"])
+            if status["state"] not in ("ok","error","unknown"): raise ValueError("Invalid state")
+            stamp(status["lastOkAt"]); stamp(status["lastErrorAt"])
+    hist = value["libraryHistory"]
+    if not isinstance(hist,list) or len(hist)>200: raise ValueError("Invalid history")
+    for row in hist:
+        fields(row,["store","title","recordedAt"])
+        if row["store"] not in STORES or not isinstance(row["title"],str) or not 1 <= len(row["title"]) <= 200: raise ValueError("Invalid title")
+        stamp(row["recordedAt"],False)
+    return value
+
+def write_report(data, directory):
+    directory.mkdir(parents=True, mode=0o700, exist_ok=True)
+    directory.chmod(0o700)
+    with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=directory,delete=False) as tmp:
+        name = Path(tmp.name)
+        try:
+            json.dump(validate(data),tmp,allow_nan=False,ensure_ascii=False)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            name.replace(directory/"status.json")
+        finally:
+            name.unlink(missing_ok=True)
+
+def framed_reply(message):
+    encoded=json.dumps(message).encode()
+    sys.stdout.buffer.write(struct.pack("<I",len(encoded)) + encoded)
+    sys.stdout.buffer.flush()
+
+def receive():
+    if os.getuid() == 0 or len(sys.argv)<2 or sys.argv[1] != ORIGIN:
+        raise ValueError("Unexpected caller")
+    header=sys.stdin.buffer.read(4)
+    if len(header)!=4: raise ValueError("Missing frame")
+    size=struct.unpack("<I",header)[0]
+    if not 1 <= size <= MAX: raise ValueError("Invalid size")
+    packet=sys.stdin.buffer.read(size)
+    if len(packet)!=size: raise ValueError("Truncated report")
+    report=validate(json.loads(packet))
+    write_report(report,Path.home()/".local/share/ha-free-games-monitor")
+    framed_reply({"accepted":True})
+
+def install():
+    if os.getuid()==0: raise ValueError("Install as the desktop user, never root")
+    script=Path(__file__).resolve()
+    if not os.access(script,os.X_OK): raise ValueError("Native host script must be executable")
+    config=Path.home()/".config/chromium/NativeMessagingHosts"
+    config.mkdir(parents=True,exist_ok=True)
+    manifest=config/(HOST+".json")
+    payload={"name":HOST,"description":"Local read-only HA monitor","path":str(script),"type":"stdio","allowed_origins":[ORIGIN]}
+    with manifest.open("x",encoding="utf-8") as f: json.dump(payload,f,indent=2)
+    print("Installed host for extension ID",ID)
+
+if __name__=="__main__":
+    if sys.argv[1:] == ["--install"]:
+        install()
+    else:
+        try: receive()
+        except Exception:
+            framed_reply({"accepted":False})
