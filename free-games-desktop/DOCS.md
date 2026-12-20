@@ -63,3 +63,17 @@ Debian components retain their own licenses; see /usr/share/doc in the container
 ## Checking game-claiming activity
 
 Open the extension popup in the browser desktop to view each store’s sign-in status, errors, and claim settings. Use Claim now to run a check when desired. The extension controls the schedule, and a running add-on alone does not confirm a successful store check. The add-on log shows desktop component startup and exit failures; it does not show the extension’s claim history.
+
+## Home Assistant running-state sensor and alerts
+
+Home Assistant Supervisor already exposes a running-state binary sensor per add-on. In Settings → Devices & services → Entities, filter by the Home Assistant Supervisor integration and look for the Free Games Browser running entity (it may be disabled). Enable it, then add it to a dashboard. If your version does not offer the entity, continue to use the add-on's health page and logs.
+
+Create a Home Assistant automation with the running entity changing from On to Off for two minutes and a notification action of your choice. This reports a desktop shutdown, not a failed game claim. A deliberate stop also triggers this alert; disable the automation during planned maintenance if desired.
+
+No additional Home Assistant API privileges, credentials or exposed network ports are necessary for this sensor.
+
+## Proposed opt-in claim reporting (not implemented)
+
+A companion extension must receive explicit, user-enabled events from Free Game Claimer. Chromium isolates extension storage; there is no supported cross-extension status interface identified in the reviewed upstream source. Until an upstream reporting interface is available, do not infer claim success from browser health, scrape private storage, intercept store traffic or request access to cookies.
+
+A future versioned reporting contract should include only these fields: a schema version, store identifier (Epic Games, Steam, GOG, Prime Gaming, IndieGala), event identifier, event timestamp, event type (check completed, claim result, sign-in required), outcome (success, failure, unknown), and optional game title. A schedule update may include the next planned check time. The interface should be opt-in, local-only, exclude tokens, account IDs, emails, raw URLs, redemption codes and raw errors, and never accept commands to run claims or interact with stores. Home Assistant should preserve unknown or stale status, deduplicate event identifiers and notify only on verified reports. This is a proposal, not a feature of version 0.1.3.
