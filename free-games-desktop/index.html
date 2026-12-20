@@ -18,10 +18,11 @@ p {line-height:1.55}
 </main>
 <script>
 const url = new URL('vnc.html', location.href);
-const socket = new URL('websockify', location.href);
 url.searchParams.set('autoconnect', 'true');
 url.searchParams.set('resize', 'scale');
-url.searchParams.set('path', socket.pathname.replace(/^\//, ''));
+url.searchParams.set('host', '');
+url.searchParams.set('port', '0');
+url.searchParams.set('path', 'websockify');
 document.getElementById('desktop').href = url.href;
 </script>
 </body></html>
