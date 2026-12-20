@@ -1,0 +1,42 @@
+FROM node:24-trixie-slim AS extension
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY monitoring /overlay
+ARG UPSTREAM_REV=75e32ba03bbbc0fe599dc6e7c5ecbe9fc04d7b07
+RUN git init /upstream && git -C /upstream remote add origin https://github.com/spin311/epic-free-games-claim.git \
+    && git -C /upstream fetch --depth 1 origin "$UPSTREAM_REV" \
+    && git -C /upstream checkout --detach FETCH_HEAD \
+    && test "$(git -C /upstream rev-parse HEAD)" = "$UPSTREAM_REV"
+WORKDIR /upstream
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/* \
+    && python3 /overlay/prepare.py /upstream --apply
+WORKDIR /upstream/wxt-dev-wxt
+RUN npm ci && npm run compile && npm run build \
+    && test -f dist/chrome-mv3/manifest.json
+RUN mkdir -p /source && git -C /upstream rev-parse HEAD > /source/upstream-revision.txt \
+    && tar -C /upstream --exclude=.git --exclude=node_modules --exclude=.wxt --exclude=dist -czf /source/upstream-modified-source.tar.gz . \
+    && cp -R /overlay /source/reporting-overlay && cp /upstream/LICENSE /source/LICENSE
+FROM debian:trixie-slim
+# Supervisor may supply an Alpine BUILD_FROM, but this Dockerfile requires Debian.
+ARG BUILD_FROM
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    chromium chromium-sandbox xvfb xauth x11-utils x11vnc openbox \
+    novnc websockify nginx python3 tini dbus-x11 fonts-liberation \
+    ca-certificates util-linux \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o root -g root -m 1777 /tmp/.X11-unix \
+    && groupadd --gid 1000 browser \
+    && useradd --uid 1000 --gid 1000 --home-dir /data/home --no-create-home --shell /bin/bash browser
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY start.py /usr/local/bin/start-desktop.py
+COPY index.html /usr/share/novnc/index.html
+COPY LICENSE /usr/share/doc/free-games-desktop/LICENSE
+COPY --from=extension /upstream/wxt-dev-wxt/dist/chrome-mv3 /opt/free-games-monitor/extension
+COPY --from=extension /source /usr/share/doc/free-games-monitor
+COPY monitoring/prepare.py monitoring/native_host.py /opt/free-games-monitor/
+RUN chmod 755 /opt/free-games-monitor/native_host.py \
+    && PYTHONPATH=/opt/free-games-monitor python3 -c 'import json,pathlib; from native_host import HOST,ORIGIN; p=pathlib.Path("/etc/chromium/native-messaging-hosts"); p.mkdir(parents=True,exist_ok=True); (p/(HOST+".json")).write_text(json.dumps(dict(name=HOST,description="Local HA reporting",path="/opt/free-games-monitor/native_host.py",type="stdio",allowed_origins=[ORIGIN])))'
+EXPOSE 8099
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python3", "-u", "/usr/local/bin/start-desktop.py"]
+

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Games Browser</title>
+<style>
+body {background:#17212b;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0;display:grid;min-height:100vh;place-items:center}
+main {width:min(94%,36rem);box-sizing:border-box;padding:1.5rem;background:#243444;border-radius:16px;margin:1rem 0}
+a {color:#83d8f7}
+a#desktop {display:inline-block;background:#55c1ed;color:#10222d;padding:.8rem 1.2rem;border-radius:8px;text-decoration:none;font-weight:650}
+p {line-height:1.55}
+section {border-top:1px solid #526273;margin-top:1.25rem;padding-top:1rem}
+#health {font-weight:650}
+#health[data-state="good"], #monitor-health[data-state="good"] {color:#a6edb5}
+#health[data-state="bad"], #monitor-health[data-state="bad"] {color:#ffb3a9}
+small {color:#c5d2df}
+article {padding:.8rem;margin:.6rem 0;background:#192735;border-radius:8px}
+article h4,article p {margin:.3rem 0}
+dt {color:#c5d2df} dd {margin:0 0 .6rem;font-weight:600}
+</style>
+</head><body><main>
+<h1>Free Games Browser (Beta)</h1>
+<p>Open the separate beta desktop, then enable HA reporting in the bundled extension. Do not run claiming in both stable and beta profiles.</p>
+<a id="desktop" href="vnc.html?autoconnect=true&amp;resize=scale&amp;path=websockify">Open browser desktop</a>
+<section>
+<h2>Desktop health</h2>
+<p id="health" role="status">Checking desktop processes…</p>
+<p id="checked"></p>
+<ul id="components"></ul>
+<small>Process health only. Store sign-ins, scheduled checks and successful claims must be verified in the Free Game Claimer extension.</small>
+</section>
+<section>
+<h2>Extension monitoring</h2>
+<p id="monitor-health" role="status">Waiting for the first report…</p>
+<div id="monitor-detail" hidden>
+<dl id="summary"></dl>
+<h3>Stores</h3>
+<div id="stores"></div>
+<h3>Recent library history</h3>
+<p><small>Includes previously owned titles, not necessarily new claims.</small></p>
+<ul id="history"></ul>
+</div>
+<small>Enable HA reporting in the extension popup. Reports expire after three minutes; sign-in is last observed, not a live authentication test.</small>
+</section>
+<section>
+<h2>Credits</h2>
+<p>Powered by the original <a href="https://github.com/spin311/epic-free-games-claim" target="_blank" rel="noopener noreferrer">Free Game Claimer</a> extension by <a href="https://github.com/spin311" target="_blank" rel="noopener noreferrer">spin311</a> and contributors. This is an unofficial Home Assistant browser wrapper with a reporting overlay.</p>
+<p><a href="https://github.com/sponsors/spin311" target="_blank" rel="noopener noreferrer">Support the original developer</a> · <a href="https://github.com/spin311/epic-free-games-claim/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Upstream licence</a></p>
+</section>
+<p><small>Only trusted Home Assistant administrators should access this desktop. To return here, use the Home Assistant sidebar.</small></p>
+</main>
+<script>
+const url = new URL('vnc.html', location.href);
+url.searchParams.set('autoconnect', 'true');
+url.searchParams.set('resize', 'scale');
+url.searchParams.set('host', '');
+url.searchParams.set('port', '0');
+url.searchParams.set('path', 'websockify');
+document.getElementById('desktop').href = url.href;
+const health = document.getElementById('health');
+const checked = document.getElementById('checked');
+const list = document.getElementById('components');
+const expected = ['X display', 'window manager', 'local VNC', 'local WebSocket bridge', 'Ingress', 'Chromium'];
+async function refreshHealth() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+        const response = await fetch(new URL('desktop-status.json', location.href), {cache: 'no-store', signal: controller.signal});
+        if (!response.ok) throw new Error('Status unavailable');
+        const status = await response.json();
+        const stamp = status.checked_at * 1000;
+        const serverTime = Date.parse(response.headers.get('Date') || '');
+        const age = (Number.isFinite(serverTime) ? serverTime : Date.now()) - stamp;
+        if (!Number.isFinite(age) || age > 30000 || age < -30000) throw new Error('Stale status');
+        const healthy = expected.every(name => status.components[name] === true);
+        health.textContent = healthy ? 'All desktop processes running' : 'One or more desktop processes not running';
+        health.dataset.state = healthy ? 'good' : 'bad';
+        checked.textContent = 'Last process check: ' + new Date(stamp).toLocaleString();
+        list.replaceChildren(...expected.map(name => {
+            const item = document.createElement('li');
+            item.textContent = name + ': ' + (status.components[name] === true ? 'Running' : 'Not confirmed');
+            return item;
+        }));
+    } catch (error) {
+        health.textContent = 'Desktop status unavailable or stale — check the add-on logs.';
+        health.dataset.state = 'bad';
+        checked.textContent = '';
+        list.replaceChildren();
+    } finally {
+        clearTimeout(timeout);
+        setTimeout(refreshHealth, 5000);
+    }
+}
+refreshHealth();
+const monitorHealth = document.getElementById('monitor-health');
+const detail = document.getElementById('monitor-detail');
+const storeNames = {epic:'Epic Games', steam:'Steam', gog:'GOG', indiegala:'IndieGala', prime:'Prime Gaming'};
+function formatTime(value) {
+    if (!value) return 'Unknown';
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Unknown';
+}
+function make(tag, text) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    return el;
+}
+function pair(label, value) {
+    return [make('dt', label), make('dd', value)];
+}
+async function refreshMonitor() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+        const response = await fetch(new URL('monitor-status.json', location.href), {cache:'no-store',signal:controller.signal});
+        if (!response.ok) throw Error('No report');
+        const status = await response.json();
+        const server = Date.parse(response.headers.get('Date') || '');
+        const age = (Number.isFinite(server) ? server : Date.now()) - Date.parse(status.reportedAt);
+        if (status.schema !== 1 || !Number.isFinite(age) || age < -30000 || age > 180000) throw Error('Stale');
+        document.getElementById('summary').replaceChildren(
+            ...pair('Last report', formatTime(status.reportedAt)),
+            ...pair('Last game check', formatTime(status.lastCheckAt)),
+            ...pair('Next scheduled check', formatTime(status.nextCheckAt)),
+            ...pair('Confirmed claims', status.confirmedCount ?? 'Unknown'));
+        const cards = Object.entries(storeNames).map(([key, name]) => {
+            const data = status.stores[key];
+            const card = document.createElement('article');
+            card.append(make('h4', name), make('p', (data.enabled ? 'Enabled' : 'Disabled') + ' · ' + ({signed_in:'Signed in',signed_out:'Signed out',unknown:'Login unknown'}[data.login] ?? 'Unknown')),
+                make('p', 'Check: ' + data.check.state + ' · Claim: ' + data.claim.state),
+                make('small', 'Last successful check: ' + formatTime(data.check.lastOkAt) + ' · Last successful claim stage: ' + formatTime(data.claim.lastOkAt)));
+            return card;
+        });
+        document.getElementById('stores').replaceChildren(...cards);
+        const history = status.libraryHistory.slice().sort((a,b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt)).slice(0,25);
+        document.getElementById('history').replaceChildren(...(history.length ? history.map(item => make('li', item.title + ' · ' + storeNames[item.store] + ' · ' + formatTime(item.recordedAt))) : [make('li','No recorded titles')]));
+        monitorHealth.textContent = 'Extension heartbeat received';
+        monitorHealth.dataset.state = 'good';
+        detail.hidden = false;
+    } catch (e) {
+        monitorHealth.textContent = 'No fresh extension report — enable reporting or check the browser desktop.';
+        monitorHealth.dataset.state = 'bad';
+        detail.hidden = true;
+        for (const id of ['summary','stores','history']) document.getElementById(id).replaceChildren();
+    } finally {
+        clearTimeout(timeout);
+        setTimeout(refreshMonitor, 5000);
+    }
+}
+refreshMonitor();
+</script>
+</body></html>
+
