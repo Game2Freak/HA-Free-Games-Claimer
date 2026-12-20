@@ -55,3 +55,11 @@ This wrapper does not implement Home Assistant claim notifications or sensors.
 Wrapper source: GPL-3.0-only (see LICENSE). The extension is a separate upstream
 GPL-3.0 project, linked here rather than redistributed. Chromium, noVNC and other
 Debian components retain their own licenses; see /usr/share/doc in the container.
+
+## Credits
+
+[Free Game Claimer](https://github.com/spin311/epic-free-games-claim) was created by [spin311](https://github.com/spin311) and is maintained with its contributors. All game-claiming functionality belongs to that upstream project. This is an independent, unofficial Home Assistant browser wrapper. Please consider [supporting the original developer](https://github.com/sponsors/spin311).
+
+## Checking game-claiming activity
+
+Open the extension popup in the browser desktop to view each store’s sign-in status, errors, and claim settings. Use Claim now to run a check when desired. The extension controls the schedule, and a running add-on alone does not confirm a successful store check. The add-on log shows desktop component startup and exit failures; it does not show the extension’s claim history.
