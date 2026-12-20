@@ -1,0 +1,41 @@
+name: Validate and build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install PyYAML
+      - run: python3 -m unittest discover -s tests -v
+  images:
+    needs: static
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build locally
+        run: docker build --platform "${{ matrix.platform }}" -t free-games-desktop:ci free-games-desktop
+      - name: Verify installed components and ingress configuration
+        run: |
+          docker run --rm --entrypoint sh free-games-desktop:ci -ec '
+            chromium --version
+            test -u /usr/lib/chromium/chrome-sandbox
+            test -f /usr/share/novnc/vnc.html
+            command -v Xvfb
+            command -v x11vnc
+            command -v websockify
+            nginx -t
+            python3 -m py_compile /usr/local/bin/start-desktop.py
+          '
