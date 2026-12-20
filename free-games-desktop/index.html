@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Games Browser</title>
+<style>
+body {background:#17212b;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0;display:grid;min-height:100vh;place-items:center}
+main {width:min(90%,36rem);box-sizing:border-box;padding:2rem;background:#243444;border-radius:16px}
+a {display:inline-block;background:#55c1ed;color:#10222d;padding:.8rem 1.2rem;border-radius:8px;text-decoration:none;font-weight:650}
+p {line-height:1.55}
+</style>
+</head><body><main>
+<h1>Free Games Browser</h1>
+<p>Open your persistent Chromium desktop to install the official extension, sign in to your game stores and manage your settings.</p>
+<a id="desktop" href="vnc.html?autoconnect=true&amp;resize=scale&amp;path=websockify">Open browser desktop</a>
+<p>Only trusted Home Assistant administrators should access this desktop. To return here, use the Home Assistant sidebar.</p>
+</main>
+<script>
+const url = new URL('vnc.html', location.href);
+const socket = new URL('websockify', location.href);
+url.searchParams.set('autoconnect', 'true');
+url.searchParams.set('resize', 'scale');
+url.searchParams.set('path', socket.pathname.replace(/^\//, ''));
+document.getElementById('desktop').href = url.href;
+</script>
+</body></html>
