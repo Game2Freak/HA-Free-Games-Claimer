@@ -1,0 +1,41 @@
+name: Beta image validation
+on:
+  push:
+    branches: [beta-integration]
+    paths: [free-games-beta/**, .github/workflows/beta-build.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate synthetic report
+        run: |
+          node free-games-beta/monitoring/test_snapshot.mjs > report.json
+          PYTHONPATH=free-games-beta/monitoring python3 -c 'import json; from native_host import validate; validate(json.load(open("report.json")))'
+      - name: Build beta image
+        run: docker build -t free-games-beta:ci free-games-beta
+      - name: Validate image contents
+        run: |
+          docker run --rm --entrypoint sh free-games-beta:ci -ec '
+            chromium --version
+            nginx -t
+            test -u /usr/lib/chromium/chrome-sandbox
+            test -x /opt/free-games-monitor/native_host.py
+            test -f /etc/chromium/native-messaging-hosts/org.hafreegames.monitor.json
+            test -f /opt/free-games-monitor/extension/manifest.json
+            test -f /usr/share/doc/free-games-monitor/upstream-modified-source.tar.gz
+            python3 -m py_compile /usr/local/bin/start-desktop.py
+          '
