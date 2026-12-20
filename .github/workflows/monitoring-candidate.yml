@@ -1,0 +1,64 @@
+name: Monitoring candidate compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [monitoring-preview]
+    paths:
+      - 'monitoring/**'
+      - '.github/workflows/monitoring-candidate.yml'
+  schedule:
+    - cron: '23 5 * * *'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test local reporting adapter
+        run: |
+          node monitoring/test_snapshot.mjs > report.json
+          PYTHONPATH=monitoring python3 -c 'import json; from native_host import validate; validate(json.load(open("report.json")))'
+      - name: Fetch upstream candidate
+        run: |
+          git clone --depth 1 https://github.com/spin311/epic-free-games-claim.git upstream
+          git -C upstream rev-parse HEAD > upstream-revision.txt
+          python3 monitoring/prepare.py upstream --apply
+      - name: Check source and build Chrome candidate
+        working-directory: upstream/wxt-dev-wxt
+        run: |
+          npm ci
+          npm run compile
+          npm test
+          npm run build
+      - name: Verify output identity and preserve sources
+        run: |
+          PYTHONPATH=monitoring python3 - <<'PY'
+          import json
+          from native_host import ID
+          from prepare import PUBLIC_KEY
+          from pathlib import Path
+          manifest=json.loads(Path("upstream/wxt-dev-wxt/dist/chrome-mv3/manifest.json").read_text())
+          assert manifest["key"] == PUBLIC_KEY, ID
+          assert "nativeMessaging" in manifest.get("optional_permissions", [])
+          assert "nativeMessaging" not in manifest.get("permissions", [])
+          assert manifest["name"] == "Free Game Claimer (HA Monitor)"
+          PY
+          mkdir -p candidate
+          tar -C upstream --exclude=.git --exclude=node_modules --exclude=.wxt --exclude=dist -czf candidate/upstream-modified-source.tar.gz .
+          cp -R monitoring candidate/reporting-overlay
+          chmod +x candidate/reporting-overlay/native_host.py
+          cp upstream-revision.txt candidate/
+          cp -R upstream/wxt-dev-wxt/dist/chrome-mv3 candidate/extension
+          cp upstream/LICENSE candidate/LICENSE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-candidate
+          path: candidate
+          if-no-files-found: error
