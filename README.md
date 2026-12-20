@@ -1,1 +1,61 @@
-# HA-Free-Games-Claimer
+# Home Assistant Free Games Browser
+
+Unofficial Home Assistant add-on repository for running a regular persistent
+Chromium desktop, intended for the upstream
+[Free Game Claimer](https://github.com/spin311/epic-free-games-claim) extension.
+
+## Install
+
+This repository is a source-build add-on (no registry setup required).
+
+1. In Home Assistant OS or a Supervisor-enabled installation, go to
+   Settings → Apps (formerly Add-ons) → App store → menu → Repositories.
+2. Add `https://github.com/Game2Freak/HA-Free-Games-Claimer` and reload the store.
+3. Install **Free Games Browser**. The Supervisor builds the image for your architecture.
+4. Start the add-on and open its web UI. Follow the setup in
+   [DOCS.md](free-games-desktop/DOCS.md).
+
+Home Assistant Container and Core alone do not support add-ons. A browser container
+needs more memory and disk than a typical small add-on; monitor resource use.
+
+## Design
+
+- Debian Chromium desktop, running as a regular non-root user.
+- noVNC desktop via Supervisor-authenticated Ingress; no public desktop ports.
+- Persistent browser profile at /data/home/chromium.
+- AMD64 and ARM64 (Home Assistant calls ARM64 aarch64).
+- No extension binaries bundled or third-party assets copied; install the
+  extension directly from its official store. Upstream updates independently.
+- No interception, account credential storage outside the browser profile,
+  store API wrapper, or changes intended to defeat security restrictions.
+
+## Upstream inspection
+
+The upstream README, wxt-dev-wxt/package.json and wxt-dev-wxt/wxt.config.ts were
+reviewed. At review time package version was 4.3.3, WXT/React/TypeScript, with
+Chrome MV3 and optional host permissions. The official store distribution
+retains its full original feature set and licensing. The wrapper is not
+affiliated with upstream, Home Assistant or the game stores.
+
+## Verification
+
+Run `python3 -m unittest discover -s tests -v` (requires PyYAML).
+GitHub Actions builds both target images on native runners and checks component
+availability and nginx configuration. There are no account logins or claims
+in CI. This initial source package has not been tested on a working Home Assistant
+host and is not a guarantee that containerized Chromium or the extension works
+on every device.
+
+## License
+
+This wrapper is released under GPL-3.0-only. See LICENSE. Upstream extension
+copyright and license remain with its contributors. See upstream's source and
+license at https://github.com/spin311/epic-free-games-claim.
+
+## Optional local installation
+
+If you already have supported access to Home Assistant's local add-on repository
+directory, copy the entire free-games-desktop directory into that local add-on
+directory (typically /addons). Reload the app store and look in Local apps.
+The local directory route is optional; uploading a repository is usually easier
+for a phone-only setup.
