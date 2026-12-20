@@ -1,5 +1,6 @@
-ARG BUILD_FROM=debian:trixie-slim
-FROM ${BUILD_FROM}
+FROM debian:trixie-slim
+# Supervisor may supply an Alpine BUILD_FROM, but this Dockerfile requires Debian.
+ARG BUILD_FROM
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium chromium-sandbox xvfb xauth x11-utils x11vnc openbox \
