@@ -1,0 +1,38 @@
+name: Verify public beta image pulls
+on:
+  push:
+    branches: [beta-integration]
+    paths: [.github/workflows/beta-public-pull.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/game2freak/free-games-beta:0.2.0-beta.4
+jobs:
+  pull:
+    if: github.ref == 'refs/heads/beta-integration'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+            hass_arch: amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            hass_arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      HASS_ARCH: ${{ matrix.hass_arch }}
+    steps:
+      - name: Pull without registry login and verify architecture
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull --platform "$PLATFORM" "$IMAGE"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = "$PLATFORM"
+          test "$(docker image inspect --format '{{index .Config.Labels "io.hass.arch"}}' "$IMAGE")" = "$HASS_ARCH"
+          test "$(docker image inspect --format '{{index .Config.Labels "io.hass.version"}}' "$IMAGE")" = "${IMAGE##*:}"
+          docker run --rm --entrypoint sh "$IMAGE" -ec 'chromium --version; nginx -t'
