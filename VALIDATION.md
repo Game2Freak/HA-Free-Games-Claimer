@@ -24,3 +24,14 @@ checks but does not run a live Home Assistant Supervisor or authenticate to stor
 7. If Chromium cannot initialize its sandbox, stop and report the log; do not
    disable the sandbox or loosen host security.
 Ingress URL generation also passed in a stubbed browser DOM.
+
+## 0.1.4 direct VNC
+
+Five local repository tests passed, including option defaults, disabled host
+mapping, invalid-password rejection, authenticated listener arguments and
+resolution validation. Live VNC client authentication, host-port remapping,
+simultaneous Ingress/VNC operation and real Supervisor upgrades remain to be
+verified. After updating, check Ingress first; then enable direct VNC with a
+unique password and unused host port, test a wrong password is rejected, and
+verify a correct password connects to the same desktop. Disable the port and
+confirm the native client can no longer connect.
