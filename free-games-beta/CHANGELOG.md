@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-beta.5
+
+- Correct confirmed-claim monitoring: an unset counter reports 0, valid legacy numeric lists are summed, and malformed data stays unknown.
+- Keep recent game history separate from confirmed claims. No changes to store activity, browser profile, extension ID, options, MQTT discovery entity IDs or stable.
+
 ## 0.2.0-beta.4
 
 - Distribute validated native AMD64 and ARM64 images through a versioned GHCR manifest.
