@@ -1,3 +1,10 @@
+# 0.1.4
+
+- Optional password-protected direct VNC for native phone and desktop clients.
+- Configurable host port via Home Assistant Network settings (off by default).
+- Adjustable desktop width and height; existing profile and Ingress retained.
+- Direct VNC disabled if its password is missing or invalid.
+
 # 0.1.0
 
 - Initial Chromium desktop and Ingress configuration.

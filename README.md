@@ -21,7 +21,9 @@ needs more memory and disk than a typical small add-on; monitor resource use.
 ## Design
 
 - Debian Chromium desktop, running as a regular non-root user.
-- noVNC desktop via Supervisor-authenticated Ingress; no public desktop ports.
+- noVNC desktop via Supervisor-authenticated Ingress; no published ports by default.
+- Optional password-protected direct VNC with an adjustable host port for trusted
+  LAN/VPN clients (e.g. Remoter Pro); configurable desktop resolution.
 - Persistent browser profile at /data/home/chromium.
 - AMD64 and ARM64 (Home Assistant calls ARM64 aarch64).
 - No extension binaries bundled or third-party assets copied; install the
