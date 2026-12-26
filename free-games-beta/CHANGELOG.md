@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.4
+
+- Distribute validated native AMD64 and ARM64 images through a versioned GHCR manifest.
+- Preserve existing profiles, options, MQTT reporting and pinned extension revision.
+- Stable remains unchanged.
+
 ## 0.2.0-beta.3
 
 - Add optional MQTT discovery and read-only sensors using existing validated extension reports.

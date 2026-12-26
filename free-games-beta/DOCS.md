@@ -1,6 +1,6 @@
 # Free Games Browser (Beta)
 
-**Experimental, separate installation.** The stable browser and its profile are not modified. This image compiles a pinned upstream revision with the opt-in reporting overlay. It uses more disk and build time than stable. Do not install the official store extension in this beta profile. Do not enable claiming in both profiles at the same time.
+**Experimental, separate installation.** The stable browser and its profile are not modified. The pre-built image includes a pinned upstream revision with the opt-in reporting overlay. Do not install the official store extension in this beta profile. Do not enable claiming in both profiles at the same time.
 
 1. Start the beta and open its Web UI. Wait until all desktop processes are running.
 2. Open the browser desktop. Open Chromium's extensions menu and look for **Free Game Claimer (HA Monitor)**. If it is absent, visit chrome://extensions, enable Developer mode and use Load unpacked, choosing /opt/free-games-monitor/extension.
@@ -12,6 +12,10 @@
 Store status is last observed, not a live proof of authentication; unknown means no observation. History includes previously owned titles. Confirmed count is the upstream counter. MQTT discovery is optional; notifications can be configured separately in Home Assistant. Supervisor's own running-state entity may be used for an existing stop alert.
 
 The report is local and readable through administrator-only Ingress. Do not share screenshots containing private game history. The reporting adapter never reads credentials, cookies, redemption codes, or raw error messages. Disabling reporting stops future snapshots; the dashboard hides stale reports, though the last private snapshot remains in the beta profile. Uninstalling beta with data removal deletes that profile. Do not uninstall stable.
+
+## Pre-built images
+
+Starting with v0.2.0-beta.4, Home Assistant downloads the tested image from GitHub Container Registry rather than compiling Chromium and the extension locally. The version tag is shared by native AMD64 and ARM64 builds; Docker chooses the right architecture automatically. The browser profile remains in the existing persistent /data volume. No additional account or registry credentials should be required. The main add-on remains independently maintained.
 
 ## Optional direct VNC (Remoter Pro and other VNC clients)
 

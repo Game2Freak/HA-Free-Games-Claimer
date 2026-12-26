@@ -1,6 +1,7 @@
 name: Free Games Browser (Beta)
-version: "0.2.0-beta.3"
+version: "0.2.0-beta.4"
 slug: free_games_beta
+image: ghcr.io/game2freak/free-games-beta
 description: Experimental Chromium desktop with opt-in extension status reporting.
 url: https://github.com/Game2Freak/HA-Free-Games-Claimer
 arch:
