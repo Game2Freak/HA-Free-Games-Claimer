@@ -13,6 +13,40 @@ Store status is last observed, not a live proof of authentication; unknown means
 
 The report is local and readable through administrator-only Ingress. Do not share screenshots containing private game history. The reporting adapter never reads credentials, cookies, redemption codes, or raw error messages. Disabling reporting stops future snapshots; the dashboard hides stale reports, though the last private snapshot remains in the beta profile. Uninstalling beta with data removal deletes that profile. Do not uninstall stable.
 
+## Optional direct VNC (Remoter Pro and other VNC clients)
+
+Ingress continues to work regardless of the direct VNC setting. Direct VNC is off
+by default and requires both explicit enablement and a host port mapping.
+
+1. In the add-on's Configuration tab, turn on `direct_vnc`.
+2. Set `vnc_password` to a unique randomly generated password of exactly eight
+   ASCII letters and digits. Do not reuse a store or Home Assistant password.
+   Classic VNC authentication only considers eight characters.
+3. In the Network section (show disabled ports if necessary), set the host port
+   for `5901/tcp` to an unused port, for example 5906 (use 5905 for stable if both are enabled). Save the configuration
+   and restart the add-on. Change this host port if another add-on uses it.
+4. In Remoter Pro, create a VNC connection to your Home Assistant host's local
+   IPv4 address, using the chosen host port and your VNC password. Leave the
+   username blank.
+
+Both beta interfaces control the same beta desktop and browser profile (separate from stable). No port mapping
+is needed for Ingress; its loopback-only VNC server stays on 5900. Only the
+separate password-protected VNC listener on 5901 can be published.
+
+The direct VNC protocol does not encrypt screen, keyboard or clipboard traffic.
+Use only a trusted private network or a secure VPN; never forward the VNC port
+on a router or expose it on the internet. Anyone who knows the VNC password can
+control the signed-in desktop. Disable direct VNC and clear the host port after
+use if you do not need it continuously. Restart to apply changes.
+
+### Desktop resolution
+
+`desktop_width` (640–2560) and `desktop_height` (480–1600) apply to both
+interfaces after restarting. Defaults are 1280 × 800. Try 1024 × 768 if text is
+too small on a phone, and use landscape orientation and client zoom.
+
+The beta reporting overlay, native messaging, and pinned upstream revision remain unchanged.
+
 ## Credits and source
 
 [Free Game Claimer](https://github.com/spin311/epic-free-games-claim) by [spin311](https://github.com/spin311) and contributors. [Support upstream](https://github.com/sponsors/spin311). This unofficial fork preserves upstream GPL-3.0 licensing and adds an independently maintained GPL-3.0-only reporting overlay. Exact revision: 75e32ba03bbbc0fe599dc6e7c5ecbe9fc04d7b07. Build recipe and overlay are in this repository; the exact modified source archive, upstream license and revision are also included in the image at /usr/share/doc/free-games-monitor. The build uses no additional account authentication changes.

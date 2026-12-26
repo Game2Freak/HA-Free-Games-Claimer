@@ -1,6 +1,7 @@
 """Start a persistent browser desktop without changing Chromium's security settings."""
 import json
 import os
+import re
 import sys
 import secrets
 import signal
@@ -15,6 +16,9 @@ RUNTIME = Path("/run/browser")
 AUTH = RUNTIME / "Xauthority"
 STATUS = Path("/usr/share/novnc/desktop-status.json")
 DISPLAY = ":0"
+OPTIONS = Path("/data/options.json")
+VNC_PASSWORD = RUNTIME / "direct-vnc-password"
+DIRECT_VNC = "direct VNC"
 EXTENSION = Path("/opt/free-games-monitor/extension")
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 sys.path.insert(0, "/opt/free-games-monitor")
@@ -104,6 +108,48 @@ def cleanup():
                     pass
                 proc.wait()
 
+def read_options(path=OPTIONS):
+    defaults = {"direct_vnc": False, "vnc_password": "",
+                "desktop_width": 1280, "desktop_height": 800}
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Invalid add-on options")
+        defaults.update(data)
+    for key, low, high in (("desktop_width", 640, 2560),
+                           ("desktop_height", 480, 1600)):
+        value = defaults[key]
+        if type(value) is not int or not low <= value <= high:
+            raise ValueError(f"Invalid {key}")
+    return defaults
+
+def valid_vnc_password(value):
+    # Classic VNC authentication only uses the first eight ASCII characters.
+    # Restrict to alphanumeric characters to avoid password-file directives.
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9]{8}", value) is not None
+
+def direct_vnc_args(options, password_path=VNC_PASSWORD):
+    if options.get("direct_vnc") is not True:
+        return None
+    if not valid_vnc_password(options.get("vnc_password")):
+        log("Direct VNC disabled: set a unique random eight-character alphanumeric password.")
+        return None
+    return ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
+            "-listen", "0.0.0.0", "-no6", "-rfbport", "5901", "-forever",
+            "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)]
+
+def start_direct_vnc(options):
+    VNC_PASSWORD.unlink(missing_ok=True)
+    args = direct_vnc_args(options)
+    if args is None:
+        return
+    # Never put the secret into process arguments, environment or logs.
+    fd = os.open(VNC_PASSWORD, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="ascii") as file:
+        os.fchown(file.fileno(), UID, GID)
+        file.write(options["vnc_password"] + "\n")
+    start(DIRECT_VNC, args, browser_user=True)
+
 def main():
     signal.signal(signal.SIGTERM, stop_requested)
     signal.signal(signal.SIGINT, stop_requested)
@@ -111,6 +157,8 @@ def main():
     REPORT.unlink(missing_ok=True)
     for directory in (HOME, PROFILE, RUNTIME):
         owned_dir(directory)
+    options = read_options()
+    geometry = f'{options["desktop_width"]}x{options["desktop_height"]}x24'
     AUTH.touch(mode=0o600, exist_ok=True)
     os.chown(AUTH, UID, GID)
     AUTH.chmod(0o600)
@@ -119,24 +167,35 @@ def main():
                                  "MIT-MAGIC-COOKIE-1", secrets.token_hex(16)]),
                    env=browser_env(), check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    start("X display", ["Xvfb", DISPLAY, "-screen", "0", "1280x800x24",
+    start("X display", ["Xvfb", DISPLAY, "-screen", "0", geometry,
                         "-nolisten", "tcp", "-auth", str(AUTH)], browser_user=True)
     wait_display()
     start("window manager", ["openbox"], browser_user=True)
     start("local VNC", ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-                        "-localhost", "-rfbport", "5900", "-forever", "-shared",
-                        "-nopw"], browser_user=True)
+                        "-localhost", "-no6", "-rfbport", "5900", "-forever", "-shared",
+                        "-noremote", "-nopw"], browser_user=True)
     start("local WebSocket bridge", ["websockify", "127.0.0.1:6080",
                                      "127.0.0.1:5900"], browser_user=True)
     start("Ingress", ["nginx", "-g", "daemon off;"])
+    try:
+        start_direct_vnc(options)
+    except OSError:
+        log("Direct VNC could not start; Ingress remains available.")
+        VNC_PASSWORD.unlink(missing_ok=True)
     args = ["dbus-run-session", "--", "chromium", "--user-data-dir=" + str(PROFILE),
             "--no-first-run", "--no-default-browser-check",
             "--load-extension=" + str(EXTENSION)]
     start("Chromium", args, browser_user=True)
     next_status = 0
+    optional_failure_logged = False
     while not stopping:
         for name, proc in children:
             if proc.poll() is not None:
+                if name == DIRECT_VNC:
+                    if not optional_failure_logged:
+                        log("Direct VNC stopped; Ingress remains available.")
+                        optional_failure_logged = True
+                    continue
                 raise RuntimeError(f"{name} exited ({proc.returncode}); see logs above")
         if time.monotonic() >= next_status:
             publish_status()
@@ -155,5 +214,6 @@ if __name__ == "__main__":
         STATUS.unlink(missing_ok=True)
         REPORT.unlink(missing_ok=True)
         cleanup()
+        VNC_PASSWORD.unlink(missing_ok=True)
     raise SystemExit(status)
 

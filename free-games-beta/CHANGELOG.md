@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.2
+
+- Add optional password-protected direct VNC and configurable desktop resolution.
+- Host port is disabled by default and adjustable (suggested 5906 to avoid stable's 5905).
+- Retain separate beta profile, Ingress and opt-in reporting; no upstream revision change.
+
 ## 0.2.0-beta.1
 
 - Separate beta profile and administrative Ingress dashboard.
