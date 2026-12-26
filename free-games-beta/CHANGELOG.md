@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.3
+
+- Add optional MQTT discovery and read-only sensors using existing validated extension reports.
+- Keep broker failures isolated from the browser and leave reporting off by default.
+- No new ports, profile or upstream revision changes.
+
 ## 0.2.0-beta.2
 
 - Add optional password-protected direct VNC and configurable desktop resolution.
@@ -11,3 +17,4 @@
 - Separate beta profile and administrative Ingress dashboard.
 - Pinned upstream extension with optional local reporting.
 - Live native messaging and Home Assistant installation require testing.
+

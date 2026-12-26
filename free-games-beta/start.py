@@ -19,6 +19,7 @@ DISPLAY = ":0"
 OPTIONS = Path("/data/options.json")
 VNC_PASSWORD = RUNTIME / "direct-vnc-password"
 DIRECT_VNC = "direct VNC"
+MQTT_REPORTER = "optional MQTT reporting"
 EXTENSION = Path("/opt/free-games-monitor/extension")
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 sys.path.insert(0, "/opt/free-games-monitor")
@@ -39,16 +40,20 @@ def owned_dir(path):
     path.chmod(0o700)
 
 def browser_env():
-    return dict(os.environ, HOME=str(HOME), USER="browser", LOGNAME="browser",
+    return dict({k: v for k, v in os.environ.items() if k not in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN")},
+                HOME=str(HOME), USER="browser", LOGNAME="browser",
                 DISPLAY=DISPLAY, XAUTHORITY=str(AUTH), XDG_RUNTIME_DIR=str(RUNTIME))
 
 def unprivileged(args):
     return ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--", *args]
 
-def start(name, args, *, browser_user=False):
+def start(name, args, *, browser_user=False, supervisor_service=False):
     log("Starting " + name)
+    env = browser_env()
+    if supervisor_service:
+        env["SUPERVISOR_TOKEN"] = os.environ.get("SUPERVISOR_TOKEN", "")
     proc = subprocess.Popen(unprivileged(args) if browser_user else args,
-                            env=browser_env(), start_new_session=True)
+                            env=env, start_new_session=True)
     children.append((name, proc))
     return proc
 
@@ -109,7 +114,7 @@ def cleanup():
                 proc.wait()
 
 def read_options(path=OPTIONS):
-    defaults = {"direct_vnc": False, "vnc_password": "",
+    defaults = {"mqtt_reporting": False, "direct_vnc": False, "vnc_password": "",
                 "desktop_width": 1280, "desktop_height": 800}
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -186,15 +191,20 @@ def main():
             "--no-first-run", "--no-default-browser-check",
             "--load-extension=" + str(EXTENSION)]
     start("Chromium", args, browser_user=True)
+    if options.get("mqtt_reporting") is True:
+        try:
+            start(MQTT_REPORTER, ["python3", "-u", "/opt/free-games-monitor/mqtt_reporter.py"], supervisor_service=True)
+        except OSError:
+            log("Optional MQTT reporting could not start; desktop remains available.")
     next_status = 0
-    optional_failure_logged = False
+    optional_failure_logged = set()
     while not stopping:
         for name, proc in children:
             if proc.poll() is not None:
-                if name == DIRECT_VNC:
-                    if not optional_failure_logged:
-                        log("Direct VNC stopped; Ingress remains available.")
-                        optional_failure_logged = True
+                if name in (DIRECT_VNC, MQTT_REPORTER):
+                    if name not in optional_failure_logged:
+                        log(f"{name} stopped; desktop remains available.")
+                        optional_failure_logged.add(name)
                     continue
                 raise RuntimeError(f"{name} exited ({proc.returncode}); see logs above")
         if time.monotonic() >= next_status:
@@ -216,4 +226,5 @@ if __name__ == "__main__":
         cleanup()
         VNC_PASSWORD.unlink(missing_ok=True)
     raise SystemExit(status)
+
 

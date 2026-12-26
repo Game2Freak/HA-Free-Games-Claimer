@@ -1,5 +1,5 @@
 name: Free Games Browser (Beta)
-version: "0.2.0-beta.2"
+version: "0.2.0-beta.3"
 slug: free_games_beta
 description: Experimental Chromium desktop with opt-in extension status reporting.
 url: https://github.com/Game2Freak/HA-Free-Games-Claimer
@@ -18,14 +18,19 @@ ports:
   5901/tcp: null
 ports_description:
   5901/tcp: Optional direct VNC (choose an unused host port, e.g. 5906)
+services:
+  - mqtt:want
 options:
+  mqtt_reporting: false
   direct_vnc: false
   vnc_password: ""
   desktop_width: 1280
   desktop_height: 800
 schema:
+  mqtt_reporting: bool
   direct_vnc: bool
   vnc_password: password
   desktop_width: int(640,2560)
   desktop_height: int(480,1600)
+
 
