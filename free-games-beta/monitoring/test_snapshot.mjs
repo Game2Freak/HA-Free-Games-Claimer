@@ -15,4 +15,19 @@ assert.equal(value.nextCheckAt,null);
 assert.ok(!JSON.stringify(value).includes('PRIVATE'));
 assert.ok(!KEYS.some(x=>/password|cookie|token/i.test(x)));
 assert.equal(snapshot({counter:'4'},stamp,null).confirmedCount,null);
+// Missing or null upstream counter means zero; the current UI uses the same default.
+assert.equal(snapshot({},stamp,null).confirmedCount,0);
+assert.equal(snapshot({counter:null},stamp,null).confirmedCount,0);
+assert.equal(snapshot({counter:0},stamp,null).confirmedCount,0);
+// Old upstream append-style storage represents the same count.
+assert.equal(snapshot({counter:[]},stamp,null).confirmedCount,0);
+assert.equal(snapshot({counter:[1,1,1]},stamp,null).confirmedCount,3);
+assert.equal(snapshot({counter:[1,2,4]},stamp,null).confirmedCount,7);
+// Never infer confirmed claims from previously-owned game history.
+assert.equal(snapshot({claimHistory:[{title:'Owned',platform:'Steam',claimedAt:stamp}]},stamp,null).confirmedCount,0);
+// Refuse malformed, negative, fractional, or oversized values.
+for (const counter of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER+1, {}, '0', [1,-1], [1,'1'], [0.5], [Number.MAX_SAFE_INTEGER,1]]) {
+    assert.equal(snapshot({counter},stamp,null).confirmedCount,null);
+}
+assert.equal(snapshot({counter:Number.MAX_SAFE_INTEGER},stamp,null).confirmedCount,Number.MAX_SAFE_INTEGER);
 console.log(JSON.stringify(value));
