@@ -24,7 +24,8 @@ use its supported browser or website instead.
 The profile is held at /data/home/chromium inside add-on persistent storage.
 Do not share backups: browser cookies, sign-in sessions and extension data can
 be sensitive. Use a trusted administrator account, HTTPS for remote Home Assistant
-access and the built-in Ingress only. There are no published VNC or WebSocket ports.
+access and the built-in Ingress by default. No host VNC or WebSocket port is
+published by default. Optional direct VNC is described below.
 The desktop is shared between authorized admin sessions; closing the Ingress
 page does not stop Chromium. Do not close the Chromium window; stop the add-on
 using Home Assistant instead.
@@ -47,7 +48,39 @@ turning off the sandbox; do not weaken host protections to work around it.
 - Need a fresh browser profile: first make a secure backup, then remove/reinstall
   the add-on if you understand that this can delete its persistent data.
 
-No options are required. Upstream controls all extension schedules and notices.
+## Optional direct VNC (Remoter Pro and other VNC clients)
+
+Ingress continues to work regardless of the direct VNC setting. Direct VNC is off
+by default and requires both explicit enablement and a host port mapping.
+
+1. In the add-on's Configuration tab, turn on `direct_vnc`.
+2. Set `vnc_password` to a unique randomly generated password of exactly eight
+   ASCII letters and digits. Do not reuse a store or Home Assistant password.
+   Classic VNC authentication only considers eight characters.
+3. In the Network section (show disabled ports if necessary), set the host port
+   for `5901/tcp` to an unused port, for example 5905. Save the configuration
+   and restart the add-on. Change this host port if another add-on uses it.
+4. In Remoter Pro, create a VNC connection to your Home Assistant host's local
+   IPv4 address, using the chosen host port and your VNC password. Leave the
+   username blank.
+
+Both interfaces control the same desktop and browser profile. No port mapping
+is needed for Ingress; its loopback-only VNC server stays on 5900. Only the
+separate password-protected VNC listener on 5901 can be published.
+
+The direct VNC protocol does not encrypt screen, keyboard or clipboard traffic.
+Use only a trusted private network or a secure VPN; never forward the VNC port
+on a router or expose it on the internet. Anyone who knows the VNC password can
+control the signed-in desktop. Disable direct VNC and clear the host port after
+use if you do not need it continuously. Restart to apply changes.
+
+### Desktop resolution
+
+`desktop_width` (640–2560) and `desktop_height` (480–1600) apply to both
+interfaces after restarting. Defaults are 1280 × 800. Try 1024 × 768 if text is
+too small on a phone, and use landscape orientation and client zoom.
+
+No options are required for Ingress-only use. Upstream controls all extension schedules and notices.
 This wrapper does not implement Home Assistant claim notifications or sensors.
 
 ## License
