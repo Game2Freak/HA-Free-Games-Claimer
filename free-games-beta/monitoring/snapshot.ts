@@ -24,8 +24,23 @@ function stage(value: unknown) {
     return { lastOkAt: ok, lastErrorAt: failed,
         state: failed && (!ok || failed > ok) ? "error" : ok ? "ok" : "unknown" };
 }
+// Match the pinned upstream counter's initial value and legacy list format.
+// Invalid values remain unknown instead of being substituted with a claimed count.
+function confirmedCount(stored: unknown): number | null {
+    if (stored == null) return 0;
+    const valid = (value: unknown): value is number =>
+        typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+    if (valid(stored)) return stored;
+    if (!Array.isArray(stored)) return null;
+    let total = 0;
+    for (const item of stored) {
+        if (!valid(item)) return null;
+        total += item;
+        if (!Number.isSafeInteger(total)) return null;
+    }
+    return total;
+}
 export function snapshot(stored: Record<string, unknown>, now: string, nextCheckAt: string | null) {
-    const counter = stored.counter;
     const history = Array.isArray(stored.claimHistory) ? stored.claimHistory : [];
     const rows = history.flatMap((entry: unknown) => {
         const row = obj(entry), at = date(row.claimedAt);
@@ -35,7 +50,7 @@ export function snapshot(stored: Record<string, unknown>, now: string, nextCheck
     }).slice(0, 200);
     return {
         schema: 1, reportedAt: now, lastCheckAt: date(stored.lastCheckAt), nextCheckAt: date(nextCheckAt),
-        confirmedCount: typeof counter === "number" && Number.isSafeInteger(counter) && counter >= 0 ? counter : null,
+        confirmedCount: confirmedCount(stored.counter),
         // Upstream history includes previously owned games; it is not a list of newly confirmed claims.
         libraryHistory: rows,
         stores: Object.fromEntries(Object.entries(stores).map(([id, [, p]]) => {
