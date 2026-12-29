@@ -35,7 +35,7 @@ def plan(root):
     data = replace_once(data, "optional_permissions: ['notifications'],", "optional_permissions: ['notifications', 'nativeMessaging'],")
     changes[manifest] = data
     background = src / "entrypoints/background.ts"
-    changes[background] = 'import {installHAMonitor} from "./utils/haBridge";\n' + replace_once(background.read_text(), "async main() {", "async main() {\n    installHAMonitor();")
+    changes[background] = 'import {installHAMonitor} from "./utils/haBridge";\n' + replace_once(background.read_text(), "  main() {", "  main() {\n    installHAMonitor();")
     popup = src / "entrypoints/popup/App.tsx"
     changes[popup] = 'import MonitorSwitch from "../utils/haMonitorSwitch";\n' + replace_once(popup.read_text(), "<Footer/>", "<MonitorSwitch/>\n            <Footer/>")
     for source, dest in [("snapshot.ts","haSnapshot.ts"), ("bridge.ts","haBridge.ts"), ("MonitorSwitch.tsx","haMonitorSwitch.tsx")]:

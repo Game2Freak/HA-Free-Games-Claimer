@@ -20,9 +20,9 @@ function date(value: unknown): string | null {
 }
 function stage(value: unknown) {
     const data = obj(value), error = obj(data.lastError);
-    const ok = date(data.lastOkAt), failed = date(error.at);
+    const ok = date(data.lastOkAt), failed = date(error.at), dismissed = date(data.dismissedAt);
     return { lastOkAt: ok, lastErrorAt: failed,
-        state: failed && (!ok || failed > ok) ? "error" : ok ? "ok" : "unknown" };
+        state: failed && (!ok || failed > ok) ? (dismissed && dismissed >= failed ? "unknown" : "error") : ok ? "ok" : "unknown" };
 }
 // Match the pinned upstream counter's initial value and legacy list format.
 // Invalid values remain unknown instead of being substituted with a claimed count.

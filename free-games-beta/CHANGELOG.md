@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.6 (candidate; not released)
+
+- Update pinned upstream to 4.4.0, adapt synchronous background entry and include Epic unlock alarm.
+- Publish installed extension version, latest upstream release and update status over existing optional MQTT reporting. Public release checks every six hours; retry failures without claiming an update. No automatic extension replacement.
+- Add optional Home Assistant notification blueprint with separate automation toggles for confirmed count increases, sign-in, store issues, monitoring interruption, recovery and extension updates.
+- Preserve existing profile, extension ID, existing MQTT entities, and stable branch. Fab-specific monitoring remains out of scope.
+
 ## 0.2.0-beta.5
 
 - Correct confirmed-claim monitoring: an unset counter reports 0, valid legacy numeric lists are summed, and malformed data stays unknown.

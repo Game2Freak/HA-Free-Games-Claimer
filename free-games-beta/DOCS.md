@@ -49,7 +49,7 @@ use if you do not need it continuously. Restart to apply changes.
 interfaces after restarting. Defaults are 1280 × 800. Try 1024 × 768 if text is
 too small on a phone, and use landscape orientation and client zoom.
 
-The beta reporting overlay, native messaging, and pinned upstream revision remain unchanged.
+The beta reporting overlay retains its extension identity and persistent profile.
 
 ## Optional Home Assistant MQTT reporting
 
@@ -62,7 +62,11 @@ The optional reporter uses Supervisor's MQTT service information; no additional 
 
 ## Credits and source
 
-[Free Game Claimer](https://github.com/spin311/epic-free-games-claim) by [spin311](https://github.com/spin311) and contributors. [Support upstream](https://github.com/sponsors/spin311). This unofficial fork preserves upstream GPL-3.0 licensing and adds an independently maintained GPL-3.0-only reporting overlay. Exact revision: 75e32ba03bbbc0fe599dc6e7c5ecbe9fc04d7b07. Build recipe and overlay are in this repository; the exact modified source archive, upstream license and revision are also included in the image at /usr/share/doc/free-games-monitor. The build uses no additional account authentication changes.
+[Free Game Claimer](https://github.com/spin311/epic-free-games-claim) by [spin311](https://github.com/spin311) and contributors. [Support upstream](https://github.com/sponsors/spin311). This unofficial fork preserves upstream GPL-3.0 licensing and adds an independently maintained GPL-3.0-only reporting overlay. Exact revision: 1f26522748b5125a31f576a587a3cad69e623452. Build recipe and overlay are in this repository; the exact modified source archive, upstream license and revision are also included in the image at /usr/share/doc/free-games-monitor. The build uses no additional account authentication changes.
 
 The candidate compatibility workflow previously validated an upstream build. This beta still needs a real Home Assistant/Chromium native messaging test. Do not assume a desktop health check confirms a store check or claim.
 
+
+## Extension versions and alerts (beta.6 candidate)
+
+MQTT exposes `sensor.free_games_beta_extension_version`, `sensor.free_games_beta_upstream_version`, and `sensor.free_games_beta_extension_update` (available/current/unknown). The installed version comes from the packaged manifest. The public upstream latest-release endpoint is queried at most once every six hours on success, or every 15 minutes on failure; no credentials or private game history are sent. A newer upstream release requires a tested add-on image, not an in-place extension update. See [notification setup](../home-assistant/README.md). This candidate has not been released.
