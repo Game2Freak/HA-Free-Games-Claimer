@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.6 (candidate; not released)
+## 0.2.0-beta.6
 
 - Update pinned upstream to 4.4.0, adapt synchronous background entry and include Epic unlock alarm.
 - Publish installed extension version, latest upstream release and update status over existing optional MQTT reporting. Public release checks every six hours; retry failures without claiming an update. No automatic extension replacement.

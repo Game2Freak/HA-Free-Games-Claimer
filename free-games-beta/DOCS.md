@@ -67,6 +67,6 @@ The optional reporter uses Supervisor's MQTT service information; no additional 
 The candidate compatibility workflow previously validated an upstream build. This beta still needs a real Home Assistant/Chromium native messaging test. Do not assume a desktop health check confirms a store check or claim.
 
 
-## Extension versions and alerts (beta.6 candidate)
+## Extension versions and alerts (beta.6)
 
-MQTT exposes `sensor.free_games_beta_extension_version`, `sensor.free_games_beta_upstream_version`, and `sensor.free_games_beta_extension_update` (available/current/unknown). The installed version comes from the packaged manifest. The public upstream latest-release endpoint is queried at most once every six hours on success, or every 15 minutes on failure; no credentials or private game history are sent. A newer upstream release requires a tested add-on image, not an in-place extension update. See [notification setup](../home-assistant/README.md). This candidate has not been released.
+MQTT exposes `sensor.free_games_beta_extension_version`, `sensor.free_games_beta_upstream_version`, and `sensor.free_games_beta_extension_update` (available/current/unknown). The installed version comes from the packaged manifest. The public upstream latest-release endpoint is queried at most once every six hours on success, or every 15 minutes on failure; no credentials or private game history are sent. A newer upstream release requires a tested add-on image, not an in-place extension update. See [notification setup](../home-assistant/README.md). The beta.6 images passed native builds and anonymous public download checks; live device acceptance is still required.
