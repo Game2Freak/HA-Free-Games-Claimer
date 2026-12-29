@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-3.0-only
+blueprint:
+  name: Free Games Browser - iPhone alerts
+  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors.
+  domain: automation
+  input:
+    phone:
+      name: Phone to notify
+      selector:
+        device:
+          integration: mobile_app
+    category:
+      name: Notification type
+      default: claims
+      selector:
+        select:
+          options:
+            - label: Confirmed claims
+              value: claims
+            - label: Login required
+              value: login
+            - label: Store check errors
+              value: check_error
+            - label: Store claim errors
+              value: claim_error
+            - label: Monitoring offline
+              value: offline
+            - label: Monitoring recovered
+              value: recovered
+            - label: Extension update available
+              value: update
+            - label: Add-on update available
+              value: addon_update
+            - label: Check completed
+              value: checked
+          mode: dropdown
+mode: queued
+max: 20
+variables:
+  category: !input category
+trigger:
+  - platform: state
+    entity_id: sensor.free_games_beta_confirmed_count
+    to: null
+    id: claims
+  - platform: state
+    entity_id:
+      - sensor.free_games_beta_epic_login
+      - sensor.free_games_beta_steam_login
+      - sensor.free_games_beta_gog_login
+      - sensor.free_games_beta_indiegala_login
+      - sensor.free_games_beta_prime_login
+    to: signed_out
+    for: "00:01:00"
+    id: login
+  - platform: state
+    entity_id:
+      - sensor.free_games_beta_epic_check
+      - sensor.free_games_beta_steam_check
+      - sensor.free_games_beta_gog_check
+      - sensor.free_games_beta_indiegala_check
+      - sensor.free_games_beta_prime_check
+    to: error
+    for: "00:02:00"
+    id: check_error
+  - platform: state
+    entity_id:
+      - sensor.free_games_beta_epic_claim
+      - sensor.free_games_beta_steam_claim
+      - sensor.free_games_beta_gog_claim
+      - sensor.free_games_beta_indiegala_claim
+      - sensor.free_games_beta_prime_claim
+    to: error
+    for: "00:02:00"
+    id: claim_error
+  - platform: state
+    entity_id: sensor.free_games_beta_heartbeat
+    from: healthy
+    to: unavailable
+    for: "00:05:00"
+    id: offline
+  - platform: state
+    entity_id: sensor.free_games_beta_heartbeat
+    from: healthy
+    to: unknown
+    for: "00:05:00"
+    id: offline
+  - platform: state
+    entity_id: sensor.free_games_beta_heartbeat
+    from:
+      - unavailable
+      - unknown
+    to: healthy
+    for: "00:01:00"
+    id: recovered
+  - platform: state
+    entity_id: sensor.free_games_beta_extension_update
+    to: available
+    for: "00:01:00"
+    id: update
+  - platform: state
+    entity_id: update.free_games_browser_beta_update
+    to: 'on'
+    id: addon_update
+  - platform: state
+    entity_id: sensor.free_games_beta_last_check
+    to: null
+    id: checked
+condition:
+  - condition: template
+    value_template: >-
+      {{ trigger is defined and trigger.id is defined and trigger.id == category }}
+  - condition: template
+    value_template: >-
+      {% if category == 'claims' %}
+        {{ trigger.from_state is not none and trigger.to_state is not none
+           and (trigger.from_state.state | int(-1)) >= 0
+           and (trigger.to_state.state | int(-1)) > (trigger.from_state.state | int(-1)) }}
+      {% elif category == 'checked' %}
+        {{ trigger.from_state is not none and trigger.to_state is not none
+           and as_timestamp(trigger.from_state.state, none) is not none
+           and as_timestamp(trigger.to_state.state, none) is not none
+           and as_timestamp(trigger.to_state.state, 0) > as_timestamp(trigger.from_state.state, 0) }}
+      {% else %}{{ true }}{% endif %}
+action:
+  - variables:
+      notice: >-
+        {% if category == 'claims' %}
+          {{ (trigger.to_state.state | int(0)) - (trigger.from_state.state | int(0)) }} new confirmed claim(s). Total: {{ trigger.to_state.state }}.
+        {% elif category == 'login' %}
+          A store needs you to sign in again: {{ trigger.to_state.name | replace('Free Games Beta ', '') | replace(' login', '') }}.
+        {% elif category == 'check_error' %}
+          {{ trigger.to_state.name }} reports an error. Open the beta browser for details.
+        {% elif category == 'claim_error' %}
+          {{ trigger.to_state.name }} reports an error. Open the beta browser for details.
+        {% elif category == 'offline' %}
+          The beta monitoring feed has been unavailable for five minutes. Check the add-on and MQTT broker.
+        {% elif category == 'recovered' %}
+          The beta monitoring feed is healthy again.
+        {% elif category == 'update' %}
+          Free Game Claimer {{ states('sensor.free_games_beta_upstream_version') }} is available. Installed: {{ states('sensor.free_games_beta_extension_version') }}. A tested beta add-on update is required.
+        {% elif category == 'addon_update' %}
+          A Free Games Browser beta add-on update is available: {{ state_attr('update.free_games_browser_beta_update','latest_version') }}.
+        {% else %}
+          The Free Games Browser has completed a check.
+        {% endif %}
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: "Free Games Browser"
+    message: "{{ notice | trim }}"

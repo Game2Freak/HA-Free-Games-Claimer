@@ -1,7 +1,7 @@
 FROM node:24-trixie-slim AS extension
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY monitoring /overlay
-ARG UPSTREAM_REV=75e32ba03bbbc0fe599dc6e7c5ecbe9fc04d7b07
+ARG UPSTREAM_REV=1f26522748b5125a31f576a587a3cad69e623452
 RUN git init /upstream && git -C /upstream remote add origin https://github.com/spin311/epic-free-games-claim.git \
     && git -C /upstream fetch --depth 1 origin "$UPSTREAM_REV" \
     && git -C /upstream checkout --detach FETCH_HEAD \

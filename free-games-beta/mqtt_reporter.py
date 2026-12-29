@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import re
 import signal
 import time
 from datetime import datetime, timezone
@@ -20,6 +21,63 @@ STORES = ("epic", "steam", "gog", "indiegala", "prime")
 LABELS = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG",
           "indiegala": "IndieGala", "prime": "Prime Gaming"}
 STOP = False
+EXTENSION_MANIFEST = Path("/opt/free-games-monitor/extension/manifest.json")
+RELEASE_URL = "https://api.github.com/repos/spin311/epic-free-games-claim/releases/latest"
+RELEASE_INTERVAL = 6 * 60 * 60
+RELEASE_RETRY = 15 * 60
+
+
+def version_tuple(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}", value):
+        return None
+    return tuple(int(part) for part in value.split("."))
+
+
+def installed_extension_version(path=EXTENSION_MANIFEST):
+    try:
+        version = json.loads(path.read_text())["version"]
+        return version if version_tuple(version) is not None else None
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
+def latest_extension_version():
+    try:
+        req = Request(RELEASE_URL, headers={"Accept": "application/vnd.github+json",
+                                            "User-Agent": "Free-Games-Browser-HA"})
+        with urlopen(req, timeout=5) as reply:
+            data = json.loads(reply.read(262145))
+        tag = data.get("tag_name")
+        if data.get("draft") or data.get("prerelease") or not isinstance(tag, str):
+            return None
+        value = tag.removeprefix("v")
+        return value if version_tuple(value) is not None else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def update_status(installed, latest):
+    a, b = version_tuple(installed), version_tuple(latest)
+    if a is None or b is None:
+        return "unknown"
+    return "available" if b > a else "current"
+
+
+class ReleaseMonitor:
+    def __init__(self):
+        self.installed = installed_extension_version()
+        self.latest = None
+        self.next_check = 0
+
+    def values(self, now=None):
+        now = time.monotonic() if now is None else now
+        if now >= self.next_check:
+            self.latest = latest_extension_version()
+            self.next_check = now + (RELEASE_INTERVAL if self.latest else RELEASE_RETRY)
+        return {"extension_version": self.installed,
+                "upstream_version": self.latest,
+                "extension_update": update_status(self.installed, self.latest)}
+
 
 
 def stop(*_):
@@ -44,6 +102,9 @@ def fresh_report(path=REPORT, now=None):
 def definitions():
     result = {
         "heartbeat": ("Heartbeat", "mdi:heart-pulse", None),
+        "extension_version": ("Extension version", "mdi:puzzle", None),
+        "upstream_version": ("Latest upstream version", "mdi:source-branch", None),
+        "extension_update": ("Extension update", "mdi:update", None),
         "confirmed_count": ("Confirmed count", "mdi:gamepad-variant", None),
         "last_report": ("Last report", "mdi:clock-outline", "timestamp"),
         "last_check": ("Last check", "mdi:clock-check-outline", "timestamp"),
@@ -138,7 +199,8 @@ def publish(client, topic, payload, retain=False):
         raise ConnectionError("MQTT publish timed out")
 
 
-def run_session(node):
+def run_session(node, release_monitor=None):
+    release_monitor = release_monitor or ReleaseMonitor()
     broker = service()
     root = f"{TOPIC}/{node}"
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
@@ -166,6 +228,7 @@ def run_session(node):
             report = fresh_report()
             if report is not None:
                 values, attrs = states(report)
+                values.update(release_monitor.values())
                 for key, value in values.items():
                     publish(client, f"{root}/{key}", "None" if value is None else str(value))
                 publish(client, f"{root}/recent_games_attributes", attrs)
@@ -187,9 +250,10 @@ def run_session(node):
 def main():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
+    release_monitor = ReleaseMonitor()
     while not STOP:
         try:
-            run_session(node_id())
+            run_session(node_id(), release_monitor)
         except Exception:
             # Don't log broker credentials or report contents.
             print("MQTT unavailable; retrying independently of desktop", flush=True)

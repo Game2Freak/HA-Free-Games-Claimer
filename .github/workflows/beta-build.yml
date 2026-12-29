@@ -3,6 +3,9 @@ on:
   push:
     branches: [beta-integration]
     paths: [free-games-beta/**, .github/workflows/beta-build.yml]
+  pull_request:
+    branches: [beta-integration]
+    paths: [free-games-beta/**, home-assistant/**, .github/workflows/beta-build.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,4 +41,5 @@ jobs:
             test -f /opt/free-games-monitor/extension/manifest.json
             test -f /usr/share/doc/free-games-monitor/upstream-modified-source.tar.gz
             python3 -m py_compile /usr/local/bin/start-desktop.py
+            cd /opt/free-games-monitor && python3 -m unittest -v test_mqtt_reporter
           '

@@ -31,3 +31,5 @@ for (const counter of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER+1, {}, '0
 }
 assert.equal(snapshot({counter:Number.MAX_SAFE_INTEGER},stamp,null).confirmedCount,Number.MAX_SAFE_INTEGER);
 console.log(JSON.stringify(value));
+
+assert.equal(snapshot({epicClaimHealth:{lastError:{at:stamp},dismissedAt:stamp}},stamp,null).stores.epic.claim.state,'unknown');

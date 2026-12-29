@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {browser} from "wxt/browser";
 import {KEY, KEYS, snapshot} from "./haSnapshot";
-import {ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM} from "@/entrypoints/utils/scheduling.ts";
+import {ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM} from "@/entrypoints/utils/scheduling.ts";
 const HOST = "org.hafreegames.monitor";
 const ALARM = "ha-monitor-snapshot-v1";
 let busy = false;
@@ -15,7 +15,7 @@ async function report() {
     try {
         if (!await enabled()) return;
         const stored = await browser.storage.local.get(KEYS);
-        const alarms = await Promise.all([ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM].map(name => browser.alarms.get(name)));
+        const alarms = await Promise.all([ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM].map(name => browser.alarms.get(name)));
         const next = alarms.flatMap(a => a && Number.isFinite(a.scheduledTime) ? [a.scheduledTime] : []).sort((a,b)=>a-b)[0];
         if (!await enabled()) return;
         await browser.runtime.sendNativeMessage(HOST, snapshot(stored, new Date().toISOString(), next === undefined ? null : new Date(next).toISOString()));
