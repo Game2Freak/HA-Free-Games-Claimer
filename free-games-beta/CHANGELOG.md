@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.11 (candidate; not activated)
+## 0.2.0-beta.11 (images verified; activation pending)
 
 - Add a diagnostic reporting-status sensor that stays useful when the extension snapshot is missing, stale, invalid or has a clock discrepancy. It exposes only a validated report timestamp and the freshness limit. No raw reports or account details.
 - Publish extension version and upstream update metadata independently of the extension feed, with the existing 90-second expiry if the MQTT publisher stops. Keep the existing heartbeat, store states, confirmed count, discovery IDs, last will and notification triggers unchanged.
