@@ -14,8 +14,8 @@ export function acknowledgement(reply: unknown): Code {
 export async function diagnose(steps: {
     enabled: () => Promise<boolean>;
     permission: () => Promise<boolean>;
-    snapshot: () => Promise<unknown>;
-    send: (payload: unknown) => Promise<unknown>;
+    snapshot: () => Promise<object>;
+    send: (payload: object) => Promise<unknown>;
 }, source: Source, scheduleAvailable = true, now = () => new Date().toISOString()): Promise<Diagnostic> {
     let code: Code = "preference_error";
     const attemptedAt = now();
