@@ -189,3 +189,17 @@ The existing `sensor.free_games_beta_<store>_check` and `_claim` entities retain
 In the extension popup, open **Reporting diagnostics → Prepare diagnostic report → Copy report**. If clipboard transfer through the browser desktop is unavailable on iPhone, select the report text instead. This manual report contains version, opt-in/permission state, fixed result codes, store status and timestamps only, not titles, account details, URLs or raw errors. It does not perform game claims or a new store check.
 
 After installation, re-import the [existing notification blueprint](../home-assistant/README.md) and reload automations. Preserve the existing device selection and category toggles. Test with the next genuine claim; do not change live counters to simulate an alert.
+
+## Persistent claim history (beta.13 candidate; not released)
+
+No additional configuration switch is required. With MQTT and opt-in extension reporting enabled, the beta records fresh report confirmation metadata in a private SQLite database at `/data/confirmed-claim-history.sqlite3` (included in app data backups). No network service is added. Importing history does not trigger claims or notifications. Existing upstream `confirmed_count` and the phone blueprint remain unchanged.
+
+The new totals count **observed confirmation details only**. They are not a replacement for the original confirmed count, which includes older/unattributed claims. A new history may initially be zero, even with a larger existing counter; only recent beta.12 confirmation metadata still in the bounded extension ledger can be imported. Never import the upstream library list or infer historic titles. Unknown title entries with a known confirmed source are still counted. The database deduplicates by source, counter sequence and normalized confirmation timestamp. The current month is UTC and changes at UTC midnight; newly observed older confirmation records may increase earlier totals. The history remains local in app data even if reporting is turned off; no history is published from stale snapshots. No automatic pruning is applied; only the latest 20 entries are published to Home Assistant.
+
+| Entity suffix | Meaning |
+|---|---|
+| `history_status` | ready, legacy_report (no detail field), or storage_error. Feed-dependent. |
+| `history_total` | Number of recorded confirmation entries, with stores, recent, tracking_started_at and first_recorded_at attributes. |
+| `history_month` | UTC calendar-month recorded count, with stores, month and timezone attributes. |
+
+Entity prefix is `sensor.free_games_beta_`. Store totals include Fab separately; non-Fab entries can include offers and assets as well as games. If history storage fails, new history values are unknown, but existing heartbeat and claim reporting continue. Keep backups; do not delete the database to troubleshoot. No remote or raw exception reporting.

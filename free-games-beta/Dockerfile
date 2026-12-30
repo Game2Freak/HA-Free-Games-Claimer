@@ -37,8 +37,8 @@ COPY LICENSE /usr/share/doc/free-games-desktop/LICENSE
 COPY --from=extension /upstream/wxt-dev-wxt/dist/chrome-mv3 /opt/free-games-monitor/extension
 COPY --from=extension /source /usr/share/doc/free-games-monitor
 COPY monitoring/prepare.py monitoring/native_host.py /opt/free-games-monitor/
-COPY mqtt_reporter.py test_mqtt_reporter.py /opt/free-games-monitor/
-RUN cd /opt/free-games-monitor && python3 -m unittest test_mqtt_reporter
+COPY mqtt_reporter.py test_mqtt_reporter.py claim_history.py test_claim_history.py /opt/free-games-monitor/
+RUN cd /opt/free-games-monitor && python3 -m unittest test_mqtt_reporter test_claim_history
 RUN chmod 755 /opt/free-games-monitor/native_host.py \
     && PYTHONPATH=/opt/free-games-monitor python3 -c 'import json,pathlib; from native_host import HOST,ORIGIN; p=pathlib.Path("/etc/chromium/native-messaging-hosts"); p.mkdir(parents=True,exist_ok=True); (p/(HOST+".json")).write_text(json.dumps(dict(name=HOST,description="Local HA reporting",path="/opt/free-games-monitor/native_host.py",type="stdio",allowed_origins=[ORIGIN])))'
 EXPOSE 8099

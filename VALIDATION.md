@@ -103,3 +103,11 @@ PR #9 merged after native AMD64/ARM64 [beta image validation](https://github.com
 ### Beta.12 live upgrade observation — 30 December 2026
 
 User confirmed installation. Home Assistant reports beta.12 installed, stable 0.1.4 unchanged, automatic updates off. Chromium started at 17:35:47 GMT after orderly shutdown; fresh snapshot 17:35:47, MQTT online 17:35:49. At 17:40:15 reporting status and heartbeat healthy (heartbeat observed at 17:39), last report advanced from 17:38:52 to 17:39:52, confirmed count preserved at 7. All six store logins signed in, all six check states ok, and per-store success/error attributes discovered; no stage error timestamps reported. Confirmed count attributes discovered with empty detail batch, as expected with no new count increase. Existing Chromium system D-Bus/UPower startup warnings remain; no monitoring rejection observed in queried window. Existing HA claim automation enabled; installed blueprint still lacks new detail template, so re-import/reload remains pending. Genuine detailed push delivery, copyable popup report, longer soak and rollback remain unverified. No stable promotion.
+
+### Beta.12 blueprint follow-up
+
+User re-imported the blueprint. Home Assistant readback confirmed the detailed Beta.12 template and all nine existing notification automations enabled. Next genuine title/store notification still awaiting testing.
+
+## Beta.13 history candidate (30 December 2026)
+
+User requested preparation of the next update, with installation deferred until after the planned 18:05 check. Beta.12 config version remains advertised. Beta.13 adds private persistent observed confirmation history, monthly/store totals and bounded recent entries, without changing the original count, upstream collection, or phone blueprint. Local 11 reporter/history tests passed (actual SQLite database, simulated MQTT and stub Paho import), including reopened DB, deduplication, count reset, month rollover, legacy/missing feed, unsupported schema, bounded MQTT list and storage failure isolation. Local Node snapshot, native validation, manifest and compatibility-anchor tests passed. Native builds required; no public release/activation yet. Actual history from earlier versions is incomplete by design and the next genuine phone notification remains pending. No stable changes.

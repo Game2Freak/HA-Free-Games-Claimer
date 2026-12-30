@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.13 (candidate, not released)
+
+- Add a private, persistent SQLite history of observed confirmation-only metadata under app data. Deduplicate repeated snapshots and restarts, keep confirmed count separate, and do not infer or backfill titles from the already-owned library. The history only covers observed confirmation events; older and fallback count-only claims may be absent.
+- Expose recorded totals, UTC monthly totals, per-store breakdowns, latest 20 confirmation details, and database status. Fab is separate; no additional claims or duplicate push alerts arise from history imports.
+- Isolate history storage errors from existing heartbeat, MQTT reporting, store states and claim notifications. Leave all existing IDs, settings and phone blueprint unchanged. New sensors are optional for Lovelace. Keep upstream 4.4.1 and increment bundled version to 4.4.1.13.
+
 ## 0.2.0-beta.12
 
 - Capture bounded opt-in title/store metadata only after an upstream confirmed counter increment. Never use previously-owned library history as new claims. Keep a count-only fallback for unknown/missing/ambiguous details, old workers, recovery, or a reporting race.
