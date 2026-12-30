@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+from pathlib import Path
+import unittest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+BETA = ROOT / "free-games-beta"
+
+@unittest.skipUnless(BETA.exists(), "Beta is maintained on its own branch")
+class BetaPresentationTests(unittest.TestCase):
+    def test_all_options_translated(self):
+        config = yaml.safe_load((BETA / "config.yaml").read_text())
+        labels = yaml.safe_load((BETA / "translations/en.yaml").read_text())
+        self.assertEqual(set(labels["configuration"]), set(config["schema"]))
+        self.assertEqual(set(labels["configuration"]), set(config["options"]))
+        self.assertEqual(set(labels["network"]), set(config["ports"]))
+        for key, setting in labels["configuration"].items():
+            self.assertTrue(setting["name"].strip(), key)
+            self.assertIn("restart", setting["description"].lower(), key)
+            self.assertTrue(setting["description"].strip(), key)
+        for key, description in labels["network"].items():
+            self.assertTrue(description.strip(), key)
+
+    def test_documentation_covers_options(self):
+        config = yaml.safe_load((BETA / "config.yaml").read_text())
+        docs = (BETA / "DOCS.md").read_text()
+        for key in (*config["options"], *config["ports"]):
+            self.assertIn(key, docs)
+        for path in (ROOT / "README.md", ROOT / "VALIDATION.md", ROOT / "RELEASE_CHECKLIST.md",
+                     BETA / "README.md", BETA / "CHANGELOG.md"):
+            self.assertTrue(path.read_text().strip(), str(path))
