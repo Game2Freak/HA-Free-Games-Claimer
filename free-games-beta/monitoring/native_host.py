@@ -15,7 +15,7 @@ from prepare import PUBLIC_KEY
 HOST = "org.hafreegames.monitor"
 ID = "".join(chr(ord("a")+int(n,16)) for n in hashlib.sha256(base64.b64decode(PUBLIC_KEY)).hexdigest()[:32])
 ORIGIN = f"chrome-extension://{ID}/"
-STORES = {"epic","steam","gog","indiegala","prime"}
+STORES = {"epic","steam","gog","indiegala","prime","fab"}
 MAX = 256 * 1024
 
 def fields(value, expected):

@@ -7,6 +7,7 @@ const stores = {
     gog: ["GOG", "gog"],
     indiegala: ["IndieGala", "indieGala"],
     prime: ["Prime Gaming", "primeGaming"],
+    fab: ["Fab", "fab"],
 } as const;
 export const KEY = "haMonitorEnabled";
 export const KEYS = [KEY, "counter", "lastCheckAt", "claimHistory",

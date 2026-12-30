@@ -36,6 +36,7 @@ jobs:
       - name: Validate image contents
         run: |
           docker run --rm --entrypoint sh free-games-beta:ci -ec '
+            python3 -c "import json; assert json.load(open(\"/opt/free-games-monitor/extension/manifest.json\"))[\"version\"] == \"4.4.1\""
             chromium --version > /tmp/chromium-version.txt 2>&1
             cat /tmp/chromium-version.txt
             ! grep -q "unexpected operator" /tmp/chromium-version.txt
@@ -50,7 +51,8 @@ jobs:
           '
 
       - name: Verify IPv4-only VNC listeners
+        timeout-minutes: 3
         run: |
-          docker run --rm --user 1000:1000 -e HOME=/tmp --entrypoint xvfb-run \
+          docker run --rm --init --user 1000:1000 -e HOME=/tmp --entrypoint /usr/bin/timeout \
             -v "$PWD/free-games-beta/test_vnc_runtime.py:/tmp/test_vnc_runtime.py:ro" \
-            free-games-beta:ci -a python3 /tmp/test_vnc_runtime.py
+            free-games-beta:ci --kill-after=5s 75s python3 -u /tmp/test_vnc_runtime.py
