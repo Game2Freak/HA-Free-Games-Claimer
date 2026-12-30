@@ -14,10 +14,12 @@ from urllib.request import Request, urlopen
 import paho.mqtt.client as mqtt
 from native_host import validate
 from prepare import OVERLAY_REVISION
-from claim_history import ClaimHistory, RunHistory
+from claim_history import ClaimHistory, RunHistory, RELIABILITY_DAYS, ATTENTION_STREAK
 
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 FRESH_SECONDS = 180
+SCHEDULE_GRACE_SECONDS = 30 * 60
+LONG_RUN_SECONDS = 60 * 60
 # These values describe the publisher itself, not the extension feed.
 INDEPENDENT = {"reporting_status", "extension_version", "upstream_version", "extension_update"}
 TOPIC = "free_games_beta"
@@ -152,8 +154,10 @@ def definitions():
         "history_week": ("Recorded claims this week", "mdi:calendar-week", None),
         "run_history_status": ("Scheduled run history status", "mdi:database-check-outline", None),
         "run_history_total": ("Recorded scheduled runs", "mdi:history", None),
+        "schedule_status": ("Check schedule status", "mdi:calendar-clock", None),
     }
     for key, label in LABELS.items():
+        result[f"{key}_reliability"] = (f"{label} recorded reliability", "mdi:chart-line", None)
         for stage, icon in (("login", "mdi:account-check"), ("check", "mdi:check-circle-outline"),
                             ("claim", "mdi:gift-outline")):
             result[f"{key}_{stage}"] = (f"{label} {stage}", icon, None)
@@ -176,7 +180,7 @@ def discovery(node):
         # the publisher stops. Preserve the existing feed LWT for all other sensors.
         if key not in INDEPENDENT:
             payload["availability_topic"] = f"{root}/availability"
-        if key in ("history_status", "worker_status", "run_history_status"):
+        if key in ("history_status", "worker_status", "run_history_status", "schedule_status"):
             payload["entity_category"] = "diagnostic"
         if key == "reporting_status":
             payload["entity_category"] = "diagnostic"
@@ -185,7 +189,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key in ("confirmed_count", "history_total", "history_month", "history_day", "history_week", "run_history_total", "worker_status", "run_activity", "scheduled_run_finished") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+        if key in ("confirmed_count", "history_total", "history_month", "history_day", "history_week", "run_history_total", "worker_status", "run_activity", "scheduled_run_finished") or key == "schedule_status" or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim", "_reliability"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -307,6 +311,58 @@ def worker_status(report, upstream=None):
                     "upgrade_bundle": upgrade.get("version")}
 
 
+def schedule_status(report, worker, now=None):
+    """Conservative diagnostic for the reported next alarm, not a proof of missed runs."""
+    now = now or datetime.now(timezone.utc)
+    attrs = {"next_check_at": report.get("nextCheckAt"), "last_check_at": report.get("lastCheckAt"),
+             "reported_at": report["reportedAt"], "grace_seconds": SCHEDULE_GRACE_SECONDS,
+             "overdue_minutes": None, "run_started_at": None, "long_run_seconds": LONG_RUN_SECONDS}
+    if worker != "current" or report.get("reportSource") != "background":
+        return "unknown", attrs
+    if not any(row["enabled"] for row in report["stores"].values()):
+        return "no_enabled_stores", attrs
+    activity = (report.get("runActivity") or {}).get("state")
+    if activity == "running":
+        events = report.get("runEvents") or {}
+        start = events.get("lastStart")
+        finish = (events.get("lastFinish") or {}).get("startedAt")
+        if start and (not finish or parse_stamp(start) > parse_stamp(finish)) and parse_stamp(start) <= now:
+            attrs["run_started_at"] = start
+            if (now - parse_stamp(start)).total_seconds() >= LONG_RUN_SECONDS:
+                return "running_long", attrs
+        return "running", attrs
+    if activity != "idle":
+        return "unknown", attrs
+    due = report.get("nextCheckAt")
+    if not due:
+        return "no_alarm_reported", attrs
+    late = (now - parse_stamp(due)).total_seconds()
+    attrs["overdue_minutes"] = max(0, int(late // 60))
+    last = report.get("lastCheckAt")
+    if late >= 0 and last and parse_stamp(due) <= parse_stamp(last) <= now:
+        return "awaiting_schedule", attrs
+    if late >= SCHEDULE_GRACE_SECONDS:
+        return "overdue", attrs
+    return ("due" if late >= 0 else "waiting"), attrs
+
+
+def parse_stamp(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def reliability_state(report, runs, store):
+    if not report["stores"][store]["enabled"]:
+        return "disabled", {}
+    if not runs or runs["status"] != "ready":
+        return "unknown", {}
+    stats = runs["reliability"][store]
+    attrs = dict(stats, window_days=RELIABILITY_DAYS, attention_threshold=ATTENTION_STREAK,
+                 tracking_started_at=runs["attributes"]["tracking_started_at"])
+    if not stats["observations"]:
+        return "no_data", attrs
+    return ("attention" if stats["attention_streak"] >= ATTENTION_STREAK else "ready"), attrs
+
+
 def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None, run_history=None):
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
@@ -330,6 +386,9 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
             "batch_store": batch_progress.get("store"), "batch_current": batch_progress.get("current"),
             "batch_total": batch_progress.get("total"), "reported_at": report["reportedAt"]})
         publish(client, f"{root}/run_activity", activity.get("state", "unknown"))
+        schedule, schedule_attrs = schedule_status(report, worker, now)
+        publish(client, f"{root}/schedule_status_attributes", schedule_attrs)
+        publish(client, f"{root}/schedule_status", schedule)
         # Publish durable timestamps rather than a sampled transient running state.
         # Older/unsupported reports must not synthesize a new start or finish.
         events = report.get("runEvents") if worker == "current" else None
@@ -380,6 +439,10 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
             publish(client, f"{root}/run_history_status", runs["status"] if runs else "storage_error")
             publish(client, f"{root}/run_history_total_attributes", runs["attributes"] if runs else {})
             publish(client, f"{root}/run_history_total", str(runs["total"]) if runs else "None")
+            for store in STORES:
+                state, stats = reliability_state(report, runs if worker == "current" else None, store)
+                publish(client, f"{root}/{store}_reliability_attributes", stats)
+                publish(client, f"{root}/{store}_reliability", state)
     # Keep existing availability topic and semantics for all feed-dependent
     # sensors and notifications. The broker's last will is unchanged.
     publish(client, f"{root}/availability", "online" if report is not None else "offline", retain=True)

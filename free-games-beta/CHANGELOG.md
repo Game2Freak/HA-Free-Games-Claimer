@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.19 (candidate, not released)
+
+- Report check alarm overdue after 30 minutes and observed scheduled runs active an hour; distinguish missing alarm, uncertain worker, disabled stores and a check already recorded after its alarm. No new check is started.
+- Add 30-day recorded store outcome counts, OK percentage (excluding not-free outcomes) and consecutive attention results; alert after two. Only explicit completed run outcomes count.
+- Include the latest recorded confirmation per storefront in existing total history attributes.
+- Add three opt-in iPhone notification categories. Preserve all existing options, profile, counters and MQTT IDs.
+- Maintain upstream 4.4.1 while reviewing 4.4.2 compatibility; upstream 5.0 not verified. No stable changes.
+
 ## 0.2.0-beta.18
 
 - Add daily and weekly observed confirmed-claim totals with per-store breakdowns alongside existing monthly/lifetime figures. UTC calendar day and Monday-start week; existing database schema/counters remain unchanged.

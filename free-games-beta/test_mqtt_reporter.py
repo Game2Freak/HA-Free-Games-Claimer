@@ -6,7 +6,7 @@ from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from claim_history import ClaimHistory, RunHistory
-from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status
+from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status, schedule_status, reliability_state
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 def report(age=0):
@@ -33,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 39)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 39)
+        self.assertEqual(len(configs), 46)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 46)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -304,3 +304,64 @@ class ReporterTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 2)
 
 
+
+class ScheduleTests(unittest.TestCase):
+    def test_schedule_diagnostic(self):
+        from prepare import OVERLAY_REVISION
+        r = dict(report(), reportSource="background", workerRevision=OVERLAY_REVISION,
+                 runActivity={"state":"idle"}, nextCheckAt=(NOW + timedelta(minutes=1)).isoformat())
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"waiting")
+        for minutes, expected in [(0,"due"),(29,"due"),(30,"overdue")]:
+            r["nextCheckAt"] = (NOW - timedelta(minutes=minutes)).isoformat()
+            self.assertEqual(schedule_status(r,"current",NOW)[0],expected)
+        r["lastCheckAt"] = NOW.isoformat()
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"awaiting_schedule")
+        r["lastCheckAt"] = None
+        self.assertEqual(schedule_status(r,"outdated",NOW)[0],"unknown")
+        r["nextCheckAt"] = None
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"no_alarm_reported")
+        r["runActivity"] = {"state":"running"}
+        start = (NOW - timedelta(hours=1)).isoformat()
+        r["runEvents"] = {"lastStart":start,"lastFinish":None}
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"running_long")
+        r["runEvents"]["lastFinish"] = {"startedAt":start}
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"running")
+        r["runActivity"] = {"state":"uncertain"}
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"unknown")
+        r["stores"]["epic"]["enabled"] = False
+        self.assertEqual(schedule_status(r,"current",NOW)[0],"no_enabled_stores")
+
+    def test_new_sensor_discovery(self):
+        rows = {p["default_entity_id"]:p for _,p in discovery("test")}
+        for key in ("schedule_status", *(s+"_reliability" for s in STORES)):
+            row = rows["sensor.free_games_beta_"+key]
+            self.assertEqual(row["json_attributes_topic"],"free_games_beta/test/"+key+"_attributes")
+            self.assertEqual(row["availability_topic"],"free_games_beta/test/availability")
+
+    def test_reliability_state_and_publication(self):
+        from prepare import OVERLAY_REVISION
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"report.json"
+            runs = RunHistory(Path(d)/"runs.sqlite3")
+            monitor = Mock()
+            monitor.values.return_value = {}
+            for minutes in (5,2):
+                r = dict(report(),reportSource="background",workerRevision=OVERLAY_REVISION,
+                         runActivity={"state":"idle","activeStores":[],"observedStores":[],"batch":None})
+                start = (NOW-timedelta(minutes=minutes)).isoformat(timespec="milliseconds").replace("+00:00","Z")
+                finish = (NOW-timedelta(minutes=minutes-1)).isoformat(timespec="milliseconds").replace("+00:00","Z")
+                # Native report uses ISO-Z timestamps for run events.
+                r["runEvents"] = {"lastStart":start,"lastFinish":{"startedAt":start,"endedAt":finish,
+                    "status":"finished","observedClaims":0,"stores":[{"store":"epic","result":"network"}],"claims":[]}}
+                path.write_text(json.dumps(r))
+                with patch("mqtt_reporter.publish") as send:
+                    self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW,run_history=runs),"healthy")
+                    messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                    self.assertEqual(messages["root/epic_reliability"],"ready" if minutes==5 else "attention")
+                    self.assertEqual(messages["root/steam_reliability"],"disabled")
+                    self.assertEqual(messages["root/availability"],"online")
+            with patch.object(runs,"observe",side_effect=OSError("PRIVATE")),patch("mqtt_reporter.publish") as send:
+                publish_cycle(Mock(),"root",monitor,path,NOW,run_history=runs)
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/epic_reliability"],"unknown")
+                self.assertEqual(messages["root/availability"],"online")

@@ -29,6 +29,8 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(result["month"],3)
             self.assertEqual(result["total_attributes"]["stores"]["fab"],1)
             self.assertEqual(result["total_attributes"]["stores"]["steam"],0)
+            self.assertEqual(result["total_attributes"]["latest_by_store"]["fab"]["title"],"Asset")
+            self.assertIsNone(result["total_attributes"]["latest_by_store"]["steam"])
             self.assertEqual(result["total_attributes"]["recent"][0]["title"],None)
             self.assertNotIn("Previously owned",str(result))
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
@@ -163,3 +165,22 @@ class RunHistoryTests(unittest.TestCase):
             self.assertEqual(data["total"],25)
             self.assertEqual(len(data["attributes"]["recent"]),20)
             self.assertEqual(data["attributes"]["counts"]["start_only"],25)
+
+    def test_reliability_explicit_results_only(self):
+        from datetime import timedelta
+        with tempfile.TemporaryDirectory() as tmp:
+            history=RunHistory(Path(tmp)/"runs.sqlite3")
+            for index, result in enumerate(("ok","network","captcha","not_free","signed_out","changed")):
+                start=(NOW-timedelta(minutes=20-index*3)).isoformat()
+                end=(NOW-timedelta(minutes=19-index*3)).isoformat()
+                finished={"startedAt":start,"endedAt":end,"status":"finished",
+                          "observedClaims":0,"stores":[{"store":"epic","result":result}],"claims":[]}
+                r=dict(report(),runEvents={"lastStart":start,"lastFinish":finished})
+                data=history.observe(r,NOW)
+                history.observe(r,NOW)
+            stats=data["reliability"]["epic"]
+            self.assertEqual((stats["observations"],stats["ok"],stats["not_free"],stats["attention"],stats["attention_streak"]),(6,1,1,4,2))
+            self.assertEqual(stats["ok_percent"],20.0)
+            self.assertIsNone(data["reliability"]["steam"]["ok_percent"])
+            self.assertEqual(data["reliability"]["steam"]["observations"],0)
+            self.assertEqual(history.observe(report(),NOW+timedelta(days=31))["reliability"]["epic"]["observations"],0)

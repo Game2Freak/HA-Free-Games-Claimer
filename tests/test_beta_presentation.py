@@ -48,8 +48,16 @@ class BetaPresentationTests(unittest.TestCase):
         BlueprintLoader.add_constructor("!input",lambda loader,node:loader.construct_scalar(node))
         blueprint=yaml.load((ROOT/"home-assistant/free_games_notifications.yaml").read_text(),Loader=BlueprintLoader)
         options=blueprint["blueprint"]["input"]["category"]["selector"]["select"]["options"]
-        self.assertEqual({o["value"] for o in options},{"claims","login","check_error","claim_error","offline","recovered","update","addon_update","checked","worker_attention","run_started","run_finished"})
+        self.assertEqual({o["value"] for o in options},{"claims","login","check_error","claim_error","offline","recovered","update","addon_update","checked","worker_attention","run_started","run_finished","overdue","long_run","reliability"})
         for category,entity in [("run_started","scheduled_run_started"),("run_finished","scheduled_run_finished")]:
             trigger=next(t for t in blueprint["trigger"] if t["id"]==category)
             self.assertEqual(trigger["entity_id"],f"sensor.free_games_beta_{entity}")
             self.assertIn("to",trigger)
+
+        for category in ("overdue", "long_run", "reliability"):
+            trigger=next(t for t in blueprint["trigger"] if t["id"]==category)
+            self.assertEqual(trigger["for"],"00:02:00")
+            if category == "reliability":
+                self.assertEqual(set(trigger["entity_id"]), {f"sensor.free_games_beta_{store}_reliability" for store in ("epic","steam","gog","indiegala","prime","fab")})
+            else:
+                self.assertEqual(trigger["entity_id"],"sensor.free_games_beta_schedule_status")
