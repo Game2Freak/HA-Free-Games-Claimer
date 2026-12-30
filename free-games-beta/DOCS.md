@@ -220,7 +220,7 @@ In Reporting diagnostics, the **Upgrade check** entry includes the last observed
 
 The existing Home Assistant worker-status entity gains attributes `upgrade_result` (already_current, refresh_requested, already_attempted, claim_in_progress, error, or null), `upgrade_checked_at` and `upgrade_bundle`. They require fresh opt-in reporting and a matching bundle. Existing notifications, options, entities and the one-time reload guard are unchanged. No blueprint re-import is necessary. Diagnostics contain only the fixed upgrade outcome, bundle version and UTC timestamp, not credentials, account data or raw errors.
 
-## Claim-run activity (beta.16 candidate; not released)
+## Claim-run activity (beta.16)
 
 The new MQTT entity `sensor.free_games_beta_run_activity` shows **running**, **idle**, **uncertain** (e.g. a stored claim flag with no active worker run), or **unknown** when a fresh current background report is missing or incompatible. It is unavailable when the existing monitoring feed is offline.
 

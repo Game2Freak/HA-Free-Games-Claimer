@@ -75,6 +75,6 @@ After beta.14 is installed, the new `sensor.free_games_beta_worker_status` will 
 
 The existing `sensor.free_games_beta_worker_status` retains its state and entity ID and will expose optional attributes `upgrade_result`, `upgrade_checked_at` and `upgrade_bundle`. An outcome of `refresh_requested` is a recorded request, not proof that the reload ran; compare `background_revision` against `expected_revision`. A missing outcome is not a heartbeat failure. The current blueprint and automations need no changes.
 
-## Beta.16 candidate: claim-run activity (not released)
+## Beta.16: claim-run activity
 
 New optional `sensor.free_games_beta_run_activity` with state and active/observed store IDs, batch position and report timestamp attributes as documented in the beta add-on. Use for read-only status, not for confirmed claim counts or triggering transactions. The existing blueprint and all other entities remain unchanged. Fast operations can be missed; live run status is not a detailed run history.

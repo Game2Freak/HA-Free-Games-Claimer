@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.16 (candidate, not released)
+## 0.2.0-beta.16
 
 - Add a read-only MQTT claim-run activity sensor with running, idle, uncertain and unknown states. Observe the live upstream worker flag, concurrent store processing and the existing multi-tab batch counter; do not infer confirmed claims from progress. A stale stored claim flag does not prove a run is active.
 - Observe existing store-check entry points with bounded, coalesced local reporting. Preserve upstream return values, exceptions, schedules and authentication; do not initiate extra store requests. Old or manual reports leave run activity unknown, and short operations may pass between MQTT samples.
