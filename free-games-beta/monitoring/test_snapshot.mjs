@@ -128,4 +128,4 @@ failed("scheduled")(true,[]);
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(failedWrites,1);
 assert.deepEqual(readRunEvents(stored[RUN_EVENTS_KEY]),prior);
-console.log(JSON.stringify({...value, reportSource: "background", workerRevision:17, runActivity:activity, runEvents:events, stores:{...value.stores,fab:fab.stores.fab}, libraryHistory:[...value.libraryHistory,...fab.libraryHistory], confirmedClaims:[{sequence:4,store:"epic",title:"Example confirmed game",recordedAt:stamp}]}));
+console.log(JSON.stringify({...value, reportSource: "background", workerRevision:18, runActivity:activity, runEvents:events, stores:{...value.stores,fab:fab.stores.fab}, libraryHistory:[...value.libraryHistory,...fab.libraryHistory], confirmedClaims:[{sequence:4,store:"epic",title:"Example confirmed game",recordedAt:stamp}]}));
