@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 blueprint:
   name: Free Games Browser - iPhone alerts
-  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds scheduled-run alerts; beta.19 adds optional schedule and store reliability alerts.
+  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds scheduled-run alerts; beta.19 adds schedule and store reliability alerts; beta.20 adds storage and missing-alarm alerts.
   domain: automation
   input:
     phone:
@@ -43,6 +43,10 @@ blueprint:
               value: long_run
             - label: Repeated store problems
               value: reliability
+            - label: Local statistics storage error
+              value: storage_error
+            - label: No next-check alarm reported
+              value: missing_alarm
             - label: Extension background needs attention
               value: worker_attention
           mode: dropdown
@@ -158,6 +162,18 @@ trigger:
     to: attention
     for: "00:02:00"
     id: reliability
+  - platform: state
+    entity_id:
+      - sensor.free_games_beta_history_status
+      - sensor.free_games_beta_run_history_status
+    to: storage_error
+    for: "00:02:00"
+    id: storage_error
+  - platform: state
+    entity_id: sensor.free_games_beta_schedule_status
+    to: no_alarm_reported
+    for: "00:10:00"
+    id: missing_alarm
 condition:
   - condition: template
     value_template: >-
@@ -174,7 +190,7 @@ condition:
         {% set previous = as_timestamp(before, none) %}
         {{ after is not none and -15 <= as_timestamp(now()) - after <= 195
            and (before == 'not_recorded' or (previous is not none and after > previous)) }}
-      {% elif category in ['overdue','long_run','reliability'] %}
+      {% elif category in ['overdue','long_run','reliability','missing_alarm'] %}
         {{ trigger.from_state is not none and trigger.to_state is not none
            and trigger.from_state.state not in ['unknown','unavailable','None','disabled'] }}
       {% elif category == 'checked' %}
@@ -257,6 +273,10 @@ action:
           An observed scheduled run has been active for at least one hour. Open the beta desktop to check its progress.
         {% elif category == 'reliability' %}
           {{ trigger.to_state.name | replace('Free Games Beta ', '') | replace(' recorded reliability', '') }} has repeated observed problems ({{ trigger.to_state.attributes.get('attention_streak', 0) }} consecutive results needing attention). Latest result: {{ trigger.to_state.attributes.get('last_result', 'unknown') }}.
+        {% elif category == 'storage_error' %}
+          {{ trigger.to_state.name }} reports a local database error. Existing live reporting can still work, but new history may not be recorded. Check add-on logs and back up before making changes.
+        {% elif category == 'missing_alarm' %}
+          No next-check alarm has been reported for ten minutes. Check the extension schedule if you expect automatic checks. This does not prove that scheduled claiming is disabled.
         {% elif category == 'worker_attention' %}
           Extension background needs attention. Expected revision {{ trigger.to_state.attributes.get('expected_revision', 'unknown') }}, reported {{ trigger.to_state.attributes.get('background_revision') or 'unknown' }}. Open Reporting diagnostics and refresh the existing extension without removing it.
         {% elif category == 'addon_update' %}

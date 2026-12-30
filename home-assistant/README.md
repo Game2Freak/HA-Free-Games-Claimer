@@ -95,3 +95,8 @@ Two new observed-confirmation count sensors: `sensor.free_games_beta_history_day
 New optional sensors: `sensor.free_games_beta_schedule_status` and `sensor.free_games_beta_<store>_reliability` (epic, steam, gog, indiegala, prime, fab). Schedule status is read-only; overdue means the reported next alarm is at least 30 minutes past due, not proof a claim was missed. A recorded scheduled run active for one hour is running_long. Store reliability uses only explicit observed results over 30 days; attention means at least two consecutive recorded results needing attention. No data is not a 0% success rate. Existing total history gains latest_by_store. See add-on DOCS for attributes and limitations.
 
 Re-import the same blueprint source only if you want the new **Reported check alarm overdue**, **Scheduled run taking too long**, and **Repeated store problems** categories; create a separate automation per category, selecting your existing phone. Existing automations are preserved. Each alert waits two minutes and suppresses initial unknown/unavailable/disabled transitions. No dashboard changes in this repository.
+
+
+## Beta.20 candidate: consolidated health (not released)
+
+New optional entity `sensor.free_games_beta_health_summary` with state and grouped diagnostic attributes. Use this for a compact status card; keep existing individual sensors and confirmed counters. No store data is shown by it during an invalid/stale feed. Optional blueprint categories **Local statistics storage error** and **No next-check alarm reported** may be added after re-import, without recreating existing automations. No Lovelace change made here.
