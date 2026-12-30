@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {checkUpgrade} from "./ha-upgrade-check.js";
 const READY = "haMonitorWorkerReadyV1", ATTEMPT = "haMonitorUpgradeRefreshV1", OUTCOME = "haMonitorUpgradeOutcomeV1";
-const version = "4.4.1.16", now = 123456789;
+const version = "4.4.1.17", now = 123456789;
 const run = async (initial, fail=false, reloadFail=false) => {
     let count=0, writes=0, storage={...initial};
     const api={runtime:{getManifest:()=>({version}),reload:()=>{count++; if(reloadFail) throw Error("PRIVATE")}},
@@ -9,7 +9,7 @@ const run = async (initial, fail=false, reloadFail=false) => {
     const status=await checkUpgrade(api,()=>{},async()=>{},()=>now);
     return {status,count,writes,storage};
 };
-const ready = await run({[READY]:{revision:16,at:now}});
+const ready = await run({[READY]:{revision:17,at:now}});
 assert.equal(ready.status,"ready");
 assert.equal(ready.storage[OUTCOME].result,"already_current");
 assert.equal(ready.count,0);
@@ -18,7 +18,7 @@ assert.equal(outdated.count,1);
 assert.equal(outdated.storage[ATTEMPT],version);
 assert.equal(outdated.storage[OUTCOME].result,"refresh_requested");
 assert.equal(outdated.storage[OUTCOME].checkedAt,new Date(now).toISOString());
-assert.deepEqual((await run({...outdated.storage,[READY]:{revision:16,at:now}})).storage[OUTCOME],outdated.storage[OUTCOME]);
+assert.deepEqual((await run({...outdated.storage,[READY]:{revision:17,at:now}})).storage[OUTCOME],outdated.storage[OUTCOME]);
 assert.deepEqual((await run(outdated.storage)).storage[OUTCOME],outdated.storage[OUTCOME]);
 assert.equal((await run({[ATTEMPT]:version})).storage[OUTCOME].result,"already_attempted");
 const error = await run({},false,true);
@@ -28,7 +28,7 @@ assert.equal((await run(error.storage)).count,0);
 assert.equal((await run(error.storage)).storage[OUTCOME].result,"error");
 assert.ok(!JSON.stringify(error.storage).includes("PRIVATE"));
 assert.equal((await run(outdated.storage)).count,0);
-assert.equal((await run({[READY]:{revision:16,at:now-180000}})).count,1);
+assert.equal((await run({[READY]:{revision:17,at:now-180000}})).count,1);
 assert.equal((await run({},true)).count,0);
 assert.equal((await run({isClaiming:true})).status,"busy");
 assert.equal((await run({isClaiming:true})).count,0);

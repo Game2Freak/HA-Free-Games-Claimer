@@ -144,6 +144,8 @@ def definitions():
         "history_status": ("Claim history status", "mdi:database-check-outline", None),
         "worker_status": ("Background worker status", "mdi:puzzle-check-outline", None),
         "run_activity": ("Claim run activity", "mdi:progress-clock", None),
+        "scheduled_run_started": ("Scheduled run started", "mdi:clock-start", None),
+        "scheduled_run_finished": ("Scheduled run finished", "mdi:clock-check-outline", None),
         "history_total": ("Recorded claims total", "mdi:archive-outline", None),
         "history_month": ("Recorded claims this month", "mdi:calendar-month-outline", None),
     }
@@ -179,7 +181,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key in ("confirmed_count", "history_total", "history_month", "worker_status", "run_activity") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+        if key in ("confirmed_count", "history_total", "history_month", "worker_status", "run_activity", "scheduled_run_finished") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -324,6 +326,16 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
             "batch_store": batch_progress.get("store"), "batch_current": batch_progress.get("current"),
             "batch_total": batch_progress.get("total"), "reported_at": report["reportedAt"]})
         publish(client, f"{root}/run_activity", activity.get("state", "unknown"))
+        # Publish durable timestamps rather than a sampled transient running state.
+        # Older/unsupported reports must not synthesize a new start or finish.
+        events = report.get("runEvents") if worker == "current" else None
+        finished = (events or {}).get("lastFinish") or {}
+        publish(client, f"{root}/scheduled_run_started", (events.get("lastStart") or "not_recorded") if events is not None else "unknown")
+        publish(client, f"{root}/scheduled_run_finished_attributes", {
+            "started_at": finished.get("startedAt"), "ended_at": finished.get("endedAt"),
+            "status": finished.get("status"), "observed_claims": finished.get("observedClaims"),
+            "stores": finished.get("stores", []), "claims": finished.get("claims", [])})
+        publish(client, f"{root}/scheduled_run_finished", (finished.get("endedAt") or "not_recorded") if events is not None else "unknown")
         # Publish matching attributes before their state; notification checks
         # both ends of the count transition and falls back if attributes lag.
         publish(client, f"{root}/confirmed_count_attributes", batch)

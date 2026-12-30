@@ -11,8 +11,9 @@ const stores = {
 } as const;
 export const KEY = "haMonitorEnabled";
 export const CONFIRMED_KEY = "haConfirmedClaimsV1";
+export const RUN_EVENTS_KEY = "haScheduledRunEventsV1";
 const CONFIRMED_LIMIT = 50;
-export const KEYS = [KEY, CONFIRMED_KEY, "counter", "lastCheckAt", "claimHistory", "isClaiming", "claimProgress",
+export const KEYS = [KEY, CONFIRMED_KEY, RUN_EVENTS_KEY, "counter", "lastCheckAt", "claimHistory", "isClaiming", "claimProgress",
     ...Object.values(stores).flatMap(([, p]) => [p+"LoggedIn",p+"Health",p+"ClaimHealth",p+"Check"])];
 function obj(value: unknown): Record<string, unknown> {
     return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -106,4 +107,95 @@ export function runActivity(stored: Record<string, unknown>, live: LiveRun) {
         progress.current >= 1 && progress.total >= 2 && progress.total <= 100000 && progress.current <= progress.total
         ? {store: owner, current: progress.current, total: progress.total} : null;
     return {state, activeStores, observedStores, batch};
+}
+
+const outcomeCodes = {"OK":"ok","signed out":"signed_out","network":"network","changed":"changed","captcha":"captcha","action":"action","unfinished":"unfinished","notFree":"not_free"} as const;
+type StoreResult = {store: string; result: typeof outcomeCodes[keyof typeof outcomeCodes]};
+type ClaimDetail = {store: string; title: string | null};
+type RunFinish = {startedAt: string; endedAt: string; status: "finished" | "ended_with_error"; observedClaims: number; stores: StoreResult[]; claims: ClaimDetail[]};
+type RunEvents = {lastStart: string | null; lastFinish: RunFinish | null};
+function summarizeStores(value: unknown): StoreResult[] {
+    const results = new Map<string, StoreResult>();
+    if (Array.isArray(value)) for (const item of value) {
+        const row = obj(item), store = storeId(row.platform);
+        if (store && typeof row.outcome === "string" && Object.hasOwn(outcomeCodes, row.outcome))
+            results.set(store,{store,result:outcomeCodes[row.outcome as keyof typeof outcomeCodes]});
+    }
+    return [...results.values()].sort((a,b)=>a.store.localeCompare(b.store));
+}
+function eventDate(value: unknown): string | null {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
+        && !value.startsWith("0000-") && date(value) === value ? value : null;
+}
+export function readRunEvents(value: unknown): RunEvents {
+    const row = obj(value), lastStart = eventDate(row.lastStart), finish = obj(row.lastFinish);
+    const startedAt = eventDate(finish.startedAt), endedAt = eventDate(finish.endedAt);
+    const status = finish.status, count = finish.observedClaims;
+    if (!lastStart || !startedAt || !endedAt || startedAt > endedAt || startedAt > lastStart ||
+        (status !== "finished" && status !== "ended_with_error") ||
+        typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > CONFIRMED_LIMIT ||
+        !Array.isArray(finish.stores) || finish.stores.length > 6 ||
+        !Array.isArray(finish.claims) || finish.claims.length > Math.min(10,count))
+        return {lastStart, lastFinish:null};
+    const storesResult = new Map<string,StoreResult>();
+    for (const item of finish.stores) {
+        const itemRow = obj(item);
+        if (typeof itemRow.store !== "string" || !Object.hasOwn(stores,itemRow.store) ||
+            !Object.values(outcomeCodes).includes(itemRow.result as StoreResult["result"]) || storesResult.has(itemRow.store))
+            return {lastStart,lastFinish:null};
+        storesResult.set(itemRow.store,{store:itemRow.store,result:itemRow.result as StoreResult["result"]});
+    }
+    const claims: ClaimDetail[] = [];
+    for (const item of finish.claims) {
+        const itemRow = obj(item);
+        if (typeof itemRow.store !== "string" || !Object.hasOwn(stores,itemRow.store) ||
+            !(itemRow.title === null || typeof itemRow.title === "string" && itemRow.title.length > 0 && itemRow.title.length <= 200))
+            return {lastStart,lastFinish:null};
+        claims.push({store:itemRow.store,title:itemRow.title as string | null});
+    }
+    return {lastStart,lastFinish:{startedAt,endedAt,status,observedClaims:count,stores:[...storesResult.values()],claims}};
+}
+export function summarizeScheduledRun(startedAt: string, endedAt: string, completed: boolean, storeResults: StoreResult[], stored: unknown): RunFinish {
+    // Metadata observed during the time window only, not proof of attribution.
+    // Later asynchronous claim tabs still use the independent confirmation alerts.
+    const rows = confirmationRows(stored).filter(row => row.recordedAt >= startedAt && row.recordedAt <= endedAt);
+    const unique = new Map(rows.map(row=>[row.sequence + ":" + row.recordedAt,row]));
+    const claims = [...unique.values()].sort((a,b)=>a.recordedAt.localeCompare(b.recordedAt) || a.sequence-b.sequence);
+    return {startedAt,endedAt,status:completed ? "finished" : "ended_with_error",observedClaims:claims.length,
+        stores:storeResults,claims:claims.slice(0,10).map(row=>({store:row.store,title:row.title}))};
+}
+export function createRunRecorder(io: {
+    enabled: ()=>Promise<boolean>; read: ()=>Promise<Record<string,unknown>>;
+    write: (events: RunEvents)=>Promise<void>; changed: ()=>void; now: ()=>string;
+}) {
+    // Serialize all diagnostic writes; do not await them from upstream claim code.
+    let queue = Promise.resolve();
+    const enqueue = (task: ()=>Promise<void>) => { queue = queue.then(task).catch(()=>{}); };
+    return (trigger: string) => {
+        if (trigger !== "scheduled") return (_completed:boolean,_results:unknown)=>{};
+        const startedAt = io.now();
+        let recorded = false, finished = false;
+        enqueue(async()=>{
+            if (!await io.enabled()) return;
+            const old = readRunEvents((await io.read())[RUN_EVENTS_KEY]);
+            if (old.lastStart && startedAt <= old.lastStart) return; // duplicate or clock regression
+            if (!await io.enabled()) return;
+            await io.write({...old,lastStart:startedAt});
+            recorded = true;
+            io.changed();
+        });
+        return (completed: boolean, results: unknown) => {
+            if (finished) return;
+            finished = true;
+            const endedAt = io.now(), storeResults = summarizeStores(results);
+            enqueue(async()=>{
+                if (!recorded || endedAt < startedAt || !await io.enabled()) return;
+                const stored = await io.read(), old = readRunEvents(stored[RUN_EVENTS_KEY]);
+                if (old.lastStart !== startedAt || !await io.enabled()) return;
+                const lastFinish = summarizeScheduledRun(startedAt,endedAt,completed,storeResults,stored[CONFIRMED_KEY]);
+                await io.write({lastStart:startedAt,lastFinish});
+                io.changed();
+            });
+        };
+    };
 }

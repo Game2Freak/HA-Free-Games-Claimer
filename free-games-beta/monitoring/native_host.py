@@ -50,7 +50,42 @@ def validate(value):
         expected.append("upgradeCheck")
     if isinstance(value, dict) and "runActivity" in value:
         expected.append("runActivity")
+    if isinstance(value, dict) and "runEvents" in value:
+        expected.append("runEvents")
     fields(value, expected)
+    if "runEvents" in value:
+        events = value["runEvents"]
+        fields(events, ["lastStart", "lastFinish"], "invalid_run_events")
+        def event_stamp(at, optional=False):
+            try:
+                stamp(at, optional)
+                if at is not None and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z", at):
+                    raise ReportValidationError("invalid_run_events")
+            except ReportValidationError:
+                raise ReportValidationError("invalid_run_events") from None
+        event_stamp(events["lastStart"], True)
+        finish = events["lastFinish"]
+        if finish is not None:
+            fields(finish, ["startedAt", "endedAt", "status", "observedClaims", "stores", "claims"], "invalid_run_events")
+            event_stamp(finish["startedAt"]); event_stamp(finish["endedAt"])
+            count = finish["observedClaims"]
+            if (events["lastStart"] is None or finish["startedAt"] > events["lastStart"] or finish["endedAt"] < finish["startedAt"]
+                    or finish["status"] not in ("finished", "ended_with_error") or type(count) is not int or not 0 <= count <= 50
+                    or not isinstance(finish["stores"], list) or len(finish["stores"]) > 6
+                    or not isinstance(finish["claims"], list) or len(finish["claims"]) > min(10,count)):
+                raise ReportValidationError("invalid_run_events")
+            seen = set()
+            for row in finish["stores"]:
+                fields(row, ["store", "result"], "invalid_run_events")
+                if (not isinstance(row["store"],str) or row["store"] not in STORES or row["store"] in seen
+                        or row["result"] not in ("ok","signed_out","network","changed","captcha","action","unfinished","not_free")):
+                    raise ReportValidationError("invalid_run_events")
+                seen.add(row["store"])
+            for row in finish["claims"]:
+                fields(row, ["store", "title"], "invalid_run_events")
+                if (not isinstance(row["store"],str) or row["store"] not in STORES
+                        or (row["title"] is not None and (not isinstance(row["title"],str) or not 1 <= len(row["title"]) <= 200))):
+                    raise ReportValidationError("invalid_run_events")
     if "runActivity" in value:
         activity = value["runActivity"]
         fields(activity, ["state", "activeStores", "observedStores", "batch"], "invalid_run_activity")
