@@ -20,8 +20,8 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(self.call(b"")["reason"], "invalid_frame")
         self.assertEqual(self.call(struct.pack("<I",host.MAX+1))["reason"], "invalid_frame")
         self.assertEqual(self.call(struct.pack("<I",5)+b"{}")["reason"], "invalid_frame")
-        for packet in [b"PRIVATE", b"{}"]:
-            self.assertEqual(self.call(struct.pack("<I",len(packet))+packet)["reason"], "invalid_report")
+        for packet, reason in [(b"PRIVATE","invalid_report"),(b"{}","report_fields_mismatch")]:
+            self.assertEqual(self.call(struct.pack("<I",len(packet))+packet)["reason"], reason)
 
     def test_accept_and_write_failure(self):
         stage = {"state":"unknown","lastOkAt":None,"lastErrorAt":None}
@@ -31,6 +31,15 @@ class DiagnosticTests(unittest.TestCase):
         frame = struct.pack("<I",len(payload))+payload
         self.assertEqual(self.call(frame), {"accepted":True})
         self.assertEqual(self.call(frame, write_error=OSError("PRIVATE")), {"accepted":False,"reason":"write_failed"})
+        def reason(value):
+            payload = json.dumps(value).encode()
+            return self.call(struct.pack("<I",len(payload))+payload)["reason"]
+        self.assertEqual(reason(dict(report, schema=2)), "unsupported_schema")
+        self.assertEqual(reason(dict(report, reportedAt="PRIVATE")), "invalid_timestamp")
+        self.assertEqual(reason(dict(report, confirmedCount=-1)), "invalid_count")
+        self.assertEqual(reason(dict(report, stores={k:v for k,v in report["stores"].items() if k!="fab"})), "legacy_store_set")
+        self.assertEqual(reason(dict(report, stores={"PRIVATE":{}})), "store_set_mismatch")
 
 if __name__ == "__main__":
     unittest.main()
+

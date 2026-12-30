@@ -68,6 +68,10 @@ class ReporterTests(unittest.TestCase):
             manifest = Path(d) / "manifest.json"
             manifest.write_text('{"version":"4.4.0"}')
             self.assertEqual(installed_extension_version(manifest), "4.4.0")
+            manifest.write_text('{"version":"4.4.1.10","version_name":"4.4.1"}')
+            self.assertEqual(installed_extension_version(manifest), "4.4.1")
+            manifest.write_text('{"version":"4.4.1.10","version_name":"5.0.0"}')
+            self.assertIsNone(installed_extension_version(manifest))
             manifest.write_text('{"version":"garbage"}')
             self.assertIsNone(installed_extension_version(manifest))
         with patch("mqtt_reporter.installed_extension_version", return_value="4.4.0"), patch("mqtt_reporter.latest_extension_version", side_effect=["4.4.1", None]) as fetch:
@@ -78,3 +82,4 @@ class ReporterTests(unittest.TestCase):
             self.assertEqual(monitor.values(21600)["extension_update"], "unknown")
             self.assertEqual(monitor.values(21601)["extension_update"], "unknown")
             self.assertEqual(fetch.call_count, 2)
+

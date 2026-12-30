@@ -61,3 +61,10 @@ Ingress URL generation also passed in a stubbed browser DOM.
 - Local: synthetic report and schema validation, reporting result scenarios (including disabled consent, missing permission, rejected acknowledgement and thrown errors), native frame/acknowledgement tests, overlay compatibility anchors and Python syntax checks passed.
 - Existing desktop regression tests: three passed; actual D-Bus socket creation was blocked by the authoring environment. Native AMD64/ARM64 build, real Chromium popup, real native messaging, MQTT recovery, and persistent profile on the Raspberry Pi still require verification.
 - Initial CI TypeScript native-message parameter mismatch was corrected. Both corrected native builds, static checks, desktop regression tests and VNC verification passed (PR #5; beta validation run 52722720678, repository validation run 52722720600). Versioned image publication run 52722968735 and anonymous AMD64/ARM64 image pull run 52723384938 passed before configuration activation. Live Raspberry Pi diagnostics and MQTT feed recovery remain awaiting testing. Stable remains untouched.
+
+
+## Beta.10 upgrade reliability candidate (30 December 2026)
+
+Beta.9 live acceptance: Home Assistant received the manual test at 09:51:09 GMT, but automatic snapshots were rejected once a minute. A manual extension reload (no removal/data clearing) restored automatic reports at 09:56:14, 09:57:14 and 09:58:14; confirmed count remained 3. No further rejection was observed in the test window. A stale background worker is a hypothesis, not a proven root cause.
+
+Local packaging tests verify that versioning changes only the Chromium version/name fields and preserves the public key, background manifest and permissions. Native diagnostic tests distinguish legacy five-store reports and invalid schema, fields, timestamps and counts. Synthetic snapshot, diagnostic tests and overlay compatibility anchors passed. Python syntax checks passed. MQTT tests require paho-mqtt and will run in the images. Live upgrade, authentication persistence and rollback remain unverified; verify on the Raspberry Pi using a backup and no manual reload.

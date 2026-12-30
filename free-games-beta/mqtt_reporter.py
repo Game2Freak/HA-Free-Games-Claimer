@@ -35,8 +35,19 @@ def version_tuple(value):
 
 def installed_extension_version(path=EXTENSION_MANIFEST):
     try:
-        version = json.loads(path.read_text())["version"]
-        return version if version_tuple(version) is not None else None
+        manifest = json.loads(path.read_text())
+        version = manifest["version"]
+        if version_tuple(version) is not None:
+            return version
+        # New bundles have a fourth overlay revision component; version_name
+        # must exactly match the upstream portion, not an arbitrary label.
+        if isinstance(version, str):
+            upstream, separator, revision = version.rpartition(".")
+            if (separator and version_tuple(upstream) is not None
+                    and re.fullmatch(r"[1-9][0-9]{0,4}", revision)
+                    and int(revision) <= 65535 and manifest.get("version_name") == upstream):
+                return upstream
+        return None
     except (OSError, ValueError, TypeError, KeyError):
         return None
 
@@ -270,5 +281,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 

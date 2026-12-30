@@ -18,37 +18,48 @@ ORIGIN = f"chrome-extension://{ID}/"
 STORES = {"epic","steam","gog","indiegala","prime","fab"}
 MAX = 256 * 1024
 
-def fields(value, expected):
+class ReportValidationError(ValueError):
+    """Only fixed, allowlisted codes, never data or paths."""
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+def fields(value, expected, code="report_fields_mismatch"):
     if not isinstance(value, dict) or set(value) != set(expected):
-        raise ValueError("Unexpected report fields")
+        raise ReportValidationError(code)
 
 def stamp(value, optional=True):
     if value is None and optional: return
     if not isinstance(value,str) or len(value)>32:
-        raise ValueError("Invalid timestamp")
-    parsed = datetime.fromisoformat(value.replace("Z","+00:00"))
-    if parsed.tzinfo is None: raise ValueError("Missing timezone")
+        raise ReportValidationError("invalid_timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z","+00:00"))
+    except (ValueError, OverflowError):
+        raise ReportValidationError("invalid_timestamp") from None
+    if parsed.tzinfo is None: raise ReportValidationError("invalid_timestamp")
 
 def validate(value):
     fields(value, ["schema","reportedAt","lastCheckAt","nextCheckAt","confirmedCount","libraryHistory","stores"])
-    if type(value["schema"]) is not int or value["schema"] != 1: raise ValueError("Unsupported schema")
+    if type(value["schema"]) is not int or value["schema"] != 1: raise ReportValidationError("unsupported_schema")
     stamp(value["reportedAt"],False)
     for key in ("lastCheckAt","nextCheckAt"): stamp(value[key])
     number=value["confirmedCount"]
-    if number is not None and (type(number) is not int or not 0 <= number <= 9007199254740991): raise ValueError("Invalid count")
-    fields(value["stores"], STORES)
+    if number is not None and (type(number) is not int or not 0 <= number <= 9007199254740991): raise ReportValidationError("invalid_count")
+    if isinstance(value["stores"],dict) and set(value["stores"]) == STORES - {"fab"}:
+        raise ReportValidationError("legacy_store_set")
+    fields(value["stores"], STORES, "store_set_mismatch")
     for row in value["stores"].values():
-        fields(row,["enabled","login","check","claim"])
-        if type(row["enabled"]) is not bool or row["login"] not in ("signed_in","signed_out","unknown"): raise ValueError("Invalid store")
+        fields(row,["enabled","login","check","claim"], "invalid_store")
+        if type(row["enabled"]) is not bool or row["login"] not in ("signed_in","signed_out","unknown"): raise ReportValidationError("invalid_store")
         for status in (row["check"],row["claim"]):
-            fields(status,["state","lastOkAt","lastErrorAt"])
-            if status["state"] not in ("ok","error","unknown"): raise ValueError("Invalid state")
+            fields(status,["state","lastOkAt","lastErrorAt"], "invalid_status")
+            if status["state"] not in ("ok","error","unknown"): raise ReportValidationError("invalid_status")
             stamp(status["lastOkAt"]); stamp(status["lastErrorAt"])
     hist = value["libraryHistory"]
-    if not isinstance(hist,list) or len(hist)>200: raise ValueError("Invalid history")
+    if not isinstance(hist,list) or len(hist)>200: raise ReportValidationError("invalid_history")
     for row in hist:
-        fields(row,["store","title","recordedAt"])
-        if row["store"] not in STORES or not isinstance(row["title"],str) or not 1 <= len(row["title"]) <= 200: raise ValueError("Invalid title")
+        fields(row,["store","title","recordedAt"], "invalid_history")
+        if row["store"] not in STORES or not isinstance(row["title"],str) or not 1 <= len(row["title"]) <= 200: raise ReportValidationError("invalid_history")
         stamp(row["recordedAt"],False)
     return value
 
@@ -83,6 +94,8 @@ def receive():
     if len(packet)!=size: return {"accepted":False, "reason":"invalid_frame"}
     try:
         report=validate(json.loads(packet))
+    except ReportValidationError as error:
+        return {"accepted":False, "reason":error.code}
     except (ValueError, TypeError, OverflowError):
         return {"accepted":False, "reason":"invalid_report"}
     try:
@@ -116,4 +129,5 @@ if __name__=="__main__":
         install()
     else:
         respond()
+
 

@@ -9,11 +9,12 @@ A separate experimental Home Assistant add-on that runs a persistent Chromium de
 - Persistent settings and manual store authentication; no shared profile with stable.
 - Beta.8 includes the upstream Fab sign-in detection fix, Fab login/check/claim reporting and desktop startup/shutdown maintenance. Existing settings and MQTT IDs remain unchanged; three Fab sensors are added. See troubleshooting for remaining container messages.
 
-Beta.9 adds a manual reporting test, local diagnostic result codes and clearer monitoring logs.
+Beta.10 candidate adds versioned bundled extensions and separate automatic reporting diagnostics. Beta.9 adds a manual reporting test, local diagnostic result codes and clearer monitoring logs.
 
 Start the add-on, open the Web UI, enable HA reporting in the bundled extension and the MQTT option if you want Home Assistant entities. Do not install a second copy of the extension or enable claiming in stable and beta simultaneously.
 
 Read [setup, configuration and troubleshooting](DOCS.md), [release history](CHANGELOG.md) and [notification setup](../home-assistant/README.md). Direct VNC is off by default; do not expose it to the internet.
 
 The extension is developed by [spin311 and contributors](https://github.com/spin311/epic-free-games-claim) under GPL-3.0. This unofficial wrapper adds independent GPL-3.0-only reporting. [Support upstream](https://github.com/sponsors/spin311). See [LICENSE](LICENSE) and DOCS.md for exact source details.
+
 

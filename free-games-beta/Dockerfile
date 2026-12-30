@@ -11,7 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -
     && python3 /overlay/prepare.py /upstream --apply
 WORKDIR /upstream/wxt-dev-wxt
 RUN npm ci && npm run compile && npm run build \
-    && test -f dist/chrome-mv3/manifest.json
+    && test -f dist/chrome-mv3/manifest.json \
+    && python3 /overlay/version_manifest.py dist/chrome-mv3/manifest.json
 RUN mkdir -p /source && git -C /upstream rev-parse HEAD > /source/upstream-revision.txt \
     && tar -C /upstream --exclude=.git --exclude=node_modules --exclude=.wxt --exclude=dist -czf /source/upstream-modified-source.tar.gz . \
     && cp -R /overlay /source/reporting-overlay && cp /upstream/LICENSE /source/LICENSE
@@ -43,5 +44,6 @@ RUN chmod 755 /opt/free-games-monitor/native_host.py \
 EXPOSE 8099
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["python3", "-u", "/usr/local/bin/start-desktop.py"]
+
 
 
