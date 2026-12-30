@@ -1,5 +1,6 @@
 """Regression tests for the desktop maintenance changes; no store access."""
 import os
+import json
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,20 @@ class StartupTests(unittest.TestCase):
         self.assertNotIn("-nopw", args)
         self.assertNotIn("AbCd1234", args)
         self.assertIsNone(start.direct_vnc_args({"direct_vnc": False}))
+
+    def test_upgrade_check_once_per_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp)/"manifest.json"
+            marker = Path(tmp)/"marker"
+            manifest.write_text(json.dumps({"version":"4.4.1.14"}))
+            url = start.upgrade_check_url({"refresh_extension_on_update":True},manifest,marker)
+            self.assertEqual(url,f"chrome-extension://{start.ID}/ha-upgrade-check.html")
+            self.assertIsNone(start.upgrade_check_url({"refresh_extension_on_update":True},manifest,marker))
+            manifest.write_text(json.dumps({"version":"4.4.1.15"}))
+            self.assertIsNone(start.upgrade_check_url({"refresh_extension_on_update":False},manifest,marker))
+            self.assertIsNone(start.upgrade_check_url({"refresh_extension_on_update":True},manifest,marker))
+            manifest.write_text("{}")
+            self.assertIsNone(start.upgrade_check_url({"refresh_extension_on_update":True},manifest,marker))
 
     def test_shutdown_browser_before_bus(self):
         bus = Mock(pid=12)

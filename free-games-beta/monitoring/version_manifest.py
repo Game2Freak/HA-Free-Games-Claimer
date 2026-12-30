@@ -4,6 +4,7 @@
 import json
 import re
 import sys
+import shutil
 from pathlib import Path
 from prepare import PUBLIC_KEY, OVERLAY_REVISION
 
@@ -18,10 +19,27 @@ def version_manifest(manifest):
         raise ValueError("Extension identity or manifest type changed")
     if manifest.get("version_name") not in (None, version):
         raise ValueError("Review upstream version_name")
-    return dict(manifest, version=f"{version}.{OVERLAY_REVISION}", version_name=version)
+    background = manifest.get("background")
+    if not isinstance(background, dict) or background.get("service_worker") != "background.js":
+        raise ValueError("Review upstream service worker entry")
+    return dict(manifest, version=f"{version}.{OVERLAY_REVISION}", version_name=version,
+                background=dict(background, service_worker=f"background-ha-{OVERLAY_REVISION}.js"))
+
+def package(path):
+    manifest = version_manifest(json.loads(path.read_text()))
+    worker = path.parent / "background.js"
+    target = path.parent / manifest["background"]["service_worker"]
+    if not worker.is_file() or target.exists():
+        raise ValueError("Missing or conflicting bundled background worker")
+    # A new script URL for each overlay revision prevents reuse of a previous
+    # registration by URL. Keep the extension key, ID and script directory.
+    worker.rename(target)
+    for filename in ("ha-upgrade-check.html", "ha-upgrade-check.js"):
+        shutil.copyfile(Path(__file__).resolve().parent / filename, path.parent / filename)
+    path.write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
 
 if __name__ == "__main__":
     path = Path(sys.argv[1])
-    manifest = version_manifest(json.loads(path.read_text()))
-    path.write_text(json.dumps(manifest, indent=2) + "\n")
+    manifest = package(path)
     print("Bundled extension version:", manifest["version"])

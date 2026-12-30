@@ -6,6 +6,7 @@ import {ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM} f
 const HOST = "org.hafreegames.monitor";
 const ALARM = "ha-monitor-snapshot-v1";
 const ACCEPTED_KEY = "haMonitorLastAcceptedV1";
+const WORKER_READY_KEY = "haMonitorWorkerReadyV1";
 let busy = false;
 const preference = async () => (await browser.storage.local.get(KEY))[KEY] === true;
 const permission = () => browser.permissions.contains({permissions: ["nativeMessaging"]});
@@ -15,13 +16,20 @@ export async function runReport(source: Source): Promise<Diagnostic> {
         enabled: preference,
         permission,
         snapshot: async () => {
-            const stored = await browser.storage.local.get(KEYS);
+            const stored = await browser.storage.local.get([...KEYS, BACKGROUND_KEY]);
             let next: number | undefined;
             try {
                 const alarms = await Promise.all([ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM].map(name => browser.alarms.get(name)));
                 next = alarms.flatMap(a => a && Number.isFinite(a.scheduledTime) ? [a.scheduledTime] : []).sort((a,b)=>a-b)[0];
             } catch { scheduleAvailable = false; }
-            return snapshot(stored, new Date().toISOString(), next === undefined ? null : new Date(next).toISOString());
+            const prior = stored[BACKGROUND_KEY] as Diagnostic | undefined;
+            const age = prior ? Date.now() - Date.parse(prior.attemptedAt) : Infinity;
+            const revision = source === "background" ? OVERLAY_REVISION :
+                prior?.source === "background" && age >= 0 && age <= 180000 &&
+                typeof prior.overlayRevision === "number" && Number.isInteger(prior.overlayRevision) &&
+                prior.overlayRevision >= 1 && prior.overlayRevision <= 65535 ? prior.overlayRevision : null;
+            return {...snapshot(stored, new Date().toISOString(), next === undefined ? null : new Date(next).toISOString()),
+                reportSource: source, workerRevision: revision};
         },
         send: payload => browser.runtime.sendNativeMessage(HOST, payload),
     }, source);
@@ -56,6 +64,9 @@ async function configure() {
     await report();
 }
 export function installHAMonitor() {
+    // Local-only readiness marker; no account information and no store requests.
+    void browser.storage.local.set({[WORKER_READY_KEY]: {revision: OVERLAY_REVISION, at: Date.now()}})
+        .catch(() => console.warn("HA monitoring: worker readiness unavailable"));
     browser.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) void report(); });
     browser.storage.onChanged.addListener((changes, area) => {
         if (area === "local" && KEY in changes) void configure();
