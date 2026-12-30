@@ -23,7 +23,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
 - Beta: optional MQTT discovery, extension-versus-upstream version information and update alerts; prebuilt container images for ARM64 and AMD64.
 - Beta: nine independently configurable Companion app notification categories through a Home Assistant blueprint.
-- Beta.7 candidate: descriptive Configuration labels and clearer Ingress store status wording. Existing options and sensor IDs are preserved.
+- Beta.7: descriptive Configuration labels and clearer Ingress store status wording. Existing options and sensor IDs are preserved.
 
 A desktop heartbeat is not proof of authentication or a successful claim. Recent library history may include already-owned titles; do not count it as new claims. Fab's monitoring is not currently included. The browser does not bypass authentication or store restrictions. VNC is off by default and must not be exposed publicly.
 

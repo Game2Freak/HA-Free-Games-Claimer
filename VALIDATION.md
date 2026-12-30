@@ -31,8 +31,8 @@ Ingress URL generation also passed in a stubbed browser DOM.
 - [Image publication](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52617755333) and [anonymous native pulls](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52618177097) passed.
 - Live Raspberry Pi 4: beta.6 installed, extension 4.4.0/current, heartbeat healthy, five stores reported signed in. After a scheduled check the confirmed count increased from 2 to 3; the claim and check-completed notifications triggered. Push receipt is not independently verified.
 
-## Beta.7 candidate acceptance
+## Beta.7 release acceptance (30 December 2026)
 
-- Maintain the original beta.6 config version during candidate validation and release staging.
-- Check every option/port has a readable English description and that all docs are present; test display terminology on the Ingress status page. No upstream or MQTT schema changes intended.
-- Native builds and public image download checks required before activation; actual Home Assistant Configuration display and profile persistence must be verified after installation. Follow RELEASE_CHECKLIST.md.
+- Kept the original beta.6 config version during candidate validation and release staging.
+- Local translation coverage, documentation tests, status-wording tests and JavaScript syntax checks passed. No upstream or MQTT schema changes.
+- [Native beta builds](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52644821939), [repository validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52644821885), [image publication](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52645035657) and [both anonymous image pulls](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52645431344) passed. Home Assistant Configuration display and profile persistence must still be verified on the installed beta.7. Follow RELEASE_CHECKLIST.md.

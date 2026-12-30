@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.7 (candidate; not released)
+## 0.2.0-beta.7
 
 - Add English Configuration labels, explanations, defaults, restart guidance and VNC network description.
 - Clarify store check/claim wording on the Ingress status page; distinguish no current result from a reported issue and disabled stores. No change to MQTT state values or claim logic.
