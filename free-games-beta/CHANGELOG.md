@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.14 (candidate, not released)
+## 0.2.0-beta.14
 
 - Give the bundled worker a revision-specific script URL while preserving Chromium extension identity and profile. On a changed bundled version, optionally open a local upgrade-check page. It waits briefly for the current worker readiness marker, then asks Chromium to reload the existing extension once if necessary. A persistent guard prevents retry loops; no profile, cookies, credentials or claim history are removed. New configuration option defaults on.
 - Expose background revision, expected revision and report source in a new worker-status MQTT sensor. Legacy reports still feed existing sensors; report the mismatch independently. Add a manual Refresh extension button and optional background-attention notification category.
