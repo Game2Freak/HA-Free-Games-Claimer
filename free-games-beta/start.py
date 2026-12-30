@@ -26,8 +26,9 @@ DIRECT_VNC = "direct VNC"
 MQTT_REPORTER = "optional MQTT reporting"
 EXTENSION = Path("/opt/free-games-monitor/extension")
 REPORT = Path("/usr/share/novnc/monitor-status.json")
+BUNDLE_MARKER = Path("/data/ha-extension-started-version")
 sys.path.insert(0, "/opt/free-games-monitor")
-from native_host import ReportValidationError, validate
+from native_host import ID, ReportValidationError, validate
 children = []
 stopping = False
 monitor_state = None
@@ -172,7 +173,7 @@ def cleanup():
                 proc.wait()
 
 def read_options(path=OPTIONS):
-    defaults = {"mqtt_reporting": False, "direct_vnc": False, "vnc_password": "",
+    defaults = {"refresh_extension_on_update": True, "mqtt_reporting": False, "direct_vnc": False, "vnc_password": "",
                 "desktop_width": 1280, "desktop_height": 800}
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -213,6 +214,29 @@ def start_direct_vnc(options):
         file.write(options["vnc_password"] + "\n")
     start(DIRECT_VNC, args, browser_user=True)
 
+def upgrade_check_url(options, manifest_path=None, marker=None):
+    """Open a local extension-owned upgrade check once per observed bundle change."""
+    manifest_path = manifest_path or EXTENSION / "manifest.json"
+    marker = marker or BUNDLE_MARKER
+    try:
+        version = json.loads(manifest_path.read_text())["version"]
+        if not isinstance(version, str) or not re.fullmatch(r"[0-9]{1,5}(\.[0-9]{1,5}){3}", version):
+            return None
+        previous = marker.read_text().strip() if marker.exists() else None
+        if previous == version:
+            return None
+        # Record before opening a tab, so a failing launch cannot loop on restart.
+        temp = marker.with_suffix(".tmp")
+        temp.write_text(version + "\n")
+        temp.chmod(0o600)
+        temp.replace(marker)
+        if options.get("refresh_extension_on_update") is True:
+            return f"chrome-extension://{ID}/ha-upgrade-check.html"
+    except (OSError, ValueError, KeyError, TypeError):
+        log("Extension upgrade check unavailable; browser startup continues.")
+    return None
+
+
 def main():
     signal.signal(signal.SIGTERM, stop_requested)
     signal.signal(signal.SIGINT, stop_requested)
@@ -249,6 +273,10 @@ def main():
     args = ["chromium", "--user-data-dir=" + str(PROFILE),
             "--no-first-run", "--no-default-browser-check",
             "--load-extension=" + str(EXTENSION)]
+    check_url = upgrade_check_url(options)
+    if check_url:
+        log("Opening one-time local extension upgrade check")
+        args.append(check_url)
     start(CHROMIUM, args, browser_user=True, session_bus=True)
     if options.get("mqtt_reporting") is True:
         try:

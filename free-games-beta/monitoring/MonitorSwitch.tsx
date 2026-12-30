@@ -25,6 +25,7 @@ const descriptions: Record<Diagnostic["code"], string> = {
     invalid_status: "Invalid check or claim state",
     invalid_history: "Invalid library history",
     invalid_confirmed_claims: "Invalid confirmed claim details",
+    invalid_worker_revision: "Invalid background revision",
     write_failed: "Native host could not save its report",
     unexpected_caller: "Native host rejected the caller",
     host_error: "Unexpected native host error",
@@ -130,6 +131,7 @@ export default function MonitorSwitch() {
             {background && background.overlayRevision !== OVERLAY_REVISION && <p>Background reporting revision differs. Reload the extension without removing it.</p>}
             <p>Last attempt: {displayTime(diagnostic?.attemptedAt)} ({diagnostic?.source ?? "not recorded"})</p>
             <p>Result: {diagnostic ? descriptions[diagnostic.code] ?? "Unknown result" : "No attempt recorded"} {diagnostic ? "(" + diagnostic.code + ")" : ""}</p>
+            <button type="button" disabled={working} onClick={() => browser.runtime.reload()}>Refresh extension (keep profile)</button>
             <p>Next monitoring alarm: {alarm}</p>
             <p>Last native acceptance: {displayTime(lastAccepted)}</p>
             {diagnostic?.scheduleAvailable === false && <p>Next-check schedule unavailable; reporting continues.</p>}

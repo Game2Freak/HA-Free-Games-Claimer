@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.14 (candidate, not released)
+
+- Give the bundled worker a revision-specific script URL while preserving Chromium extension identity and profile. On a changed bundled version, optionally open a local upgrade-check page. It waits briefly for the current worker readiness marker, then asks Chromium to reload the existing extension once if necessary. A persistent guard prevents retry loops; no profile, cookies, credentials or claim history are removed. New configuration option defaults on.
+- Expose background revision, expected revision and report source in a new worker-status MQTT sensor. Legacy reports still feed existing sensors; report the mismatch independently. Add a manual Refresh extension button and optional background-attention notification category.
+- Keep upstream 4.4.1, bundled version 4.4.1.14, existing counters and persistent history. No new network ports, store requests or automatic sign-in. Re-import the blueprint only if using the new alert category. Live upgrade recovery must be tested.
+
 ## 0.2.0-beta.13
 
 - Add a private, persistent SQLite history of observed confirmation-only metadata under app data. Deduplicate repeated snapshots and restarts, keep confirmed count separate, and do not infer or backfill titles from the already-owned library. The history only covers observed confirmation events; older and fallback count-only claims may be absent.

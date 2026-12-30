@@ -39,6 +39,12 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(reason(dict(report, confirmedCount=-1)), "invalid_count")
         self.assertEqual(reason(dict(report, stores={k:v for k,v in report["stores"].items() if k!="fab"})), "legacy_store_set")
         self.assertEqual(reason(dict(report, stores={"PRIVATE":{}})), "store_set_mismatch")
+        for source, revision in [("background",14),("manual",None),("manual",10)]:
+            new=dict(report,reportSource=source,workerRevision=revision)
+            self.assertEqual(host.validate(new),new)
+        for source, revision in [("background",None),("manual",True),("manual",65536),("other",14)]:
+            self.assertEqual(reason(dict(report,reportSource=source,workerRevision=revision)),"invalid_worker_revision")
+        self.assertEqual(reason(dict(report,workerRevision=14)),"report_fields_mismatch")
         row = {"sequence":1,"store":"fab","title":"Asset","recordedAt":report["reportedAt"]}
         self.assertEqual(host.validate(dict(report, confirmedClaims=[row]))["confirmedClaims"], [row])
         self.assertEqual(host.validate(dict(report, confirmedClaims=[dict(row,title=None)]))["confirmedClaims"][0]["title"], None)

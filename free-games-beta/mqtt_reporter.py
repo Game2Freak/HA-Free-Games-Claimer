@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 import paho.mqtt.client as mqtt
 from native_host import validate
+from prepare import OVERLAY_REVISION
 from claim_history import ClaimHistory
 
 REPORT = Path("/usr/share/novnc/monitor-status.json")
@@ -141,6 +142,7 @@ def definitions():
         "next_check": ("Next check", "mdi:clock-start", "timestamp"),
         "recent_games": ("Recent games", "mdi:format-list-bulleted", None),
         "history_status": ("Claim history status", "mdi:database-check-outline", None),
+        "worker_status": ("Background worker status", "mdi:puzzle-check-outline", None),
         "history_total": ("Recorded claims total", "mdi:archive-outline", None),
         "history_month": ("Recorded claims this month", "mdi:calendar-month-outline", None),
     }
@@ -167,7 +169,7 @@ def discovery(node):
         # the publisher stops. Preserve the existing feed LWT for all other sensors.
         if key not in INDEPENDENT:
             payload["availability_topic"] = f"{root}/availability"
-        if key == "history_status":
+        if key in ("history_status", "worker_status"):
             payload["entity_category"] = "diagnostic"
         if key == "reporting_status":
             payload["entity_category"] = "diagnostic"
@@ -176,7 +178,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key in ("confirmed_count", "history_total", "history_month") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+        if key in ("confirmed_count", "history_total", "history_month", "worker_status") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -276,6 +278,20 @@ class ClaimBatch:
                 "reported_at": report["reportedAt"], "claims": claims[:10]}
 
 
+def worker_status(report):
+    revision = report.get("workerRevision")
+    if "workerRevision" not in report:
+        status = "legacy_report"
+    elif revision is None:
+        status = "unknown"
+    elif revision != OVERLAY_REVISION:
+        status = "outdated"
+    else:
+        status = "current"
+    return status, {"expected_revision": OVERLAY_REVISION, "background_revision": revision,
+                    "report_source": report.get("reportSource")}
+
+
 def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None):
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
@@ -288,6 +304,9 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
     batch = claim_batch.update(report) if claim_batch is not None else ClaimBatch().update(report)
     if report is not None:
         values, attrs = states(report)
+        worker, worker_attrs = worker_status(report)
+        publish(client, f"{root}/worker_status_attributes", worker_attrs)
+        publish(client, f"{root}/worker_status", worker)
         # Publish matching attributes before their state; notification checks
         # both ends of the count transition and falls back if attributes lag.
         publish(client, f"{root}/confirmed_count_attributes", batch)

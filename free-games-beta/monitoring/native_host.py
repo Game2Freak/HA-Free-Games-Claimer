@@ -43,7 +43,15 @@ def validate(value):
     # A beta.11 worker/report remains safe to consume, with no title metadata.
     if isinstance(value, dict) and "confirmedClaims" in value:
         expected.append("confirmedClaims")
+    if isinstance(value, dict) and ("workerRevision" in value or "reportSource" in value):
+        expected.extend(["workerRevision", "reportSource"])
     fields(value, expected)
+    if "workerRevision" in value:
+        revision = value["workerRevision"]
+        if (value["reportSource"] not in ("background", "manual")
+                or (revision is not None and (type(revision) is not int or not 1 <= revision <= 65535))
+                or (value["reportSource"] == "background" and revision is None)):
+            raise ReportValidationError("invalid_worker_revision")
     if type(value["schema"]) is not int or value["schema"] != 1: raise ReportValidationError("unsupported_schema")
     stamp(value["reportedAt"],False)
     for key in ("lastCheckAt","nextCheckAt"): stamp(value[key])

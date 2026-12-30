@@ -6,7 +6,7 @@ from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from claim_history import ClaimHistory
-from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch
+from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 def report(age=0):
@@ -33,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 31)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 31)
+        self.assertEqual(len(configs), 32)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 32)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -173,6 +173,14 @@ class ReporterTests(unittest.TestCase):
                 self.assertEqual(publish_cycle(Mock(),"root",monitor,p,NOW,claim_history=history),"stale")
                 collect.assert_not_called()
                 self.assertNotIn("root/history_total",{call.args[1] for call in send.call_args_list})
+
+    def test_worker_revision(self):
+        from prepare import OVERLAY_REVISION
+        self.assertEqual(worker_status(report())[0],"legacy_report")
+        self.assertEqual(worker_status(dict(report(), reportSource="background", workerRevision=10))[0],"outdated")
+        self.assertEqual(worker_status(dict(report(), reportSource="background", workerRevision=OVERLAY_REVISION))[0],"current")
+        self.assertEqual(worker_status(dict(report(), reportSource="manual", workerRevision=None))[0],"unknown")
+        self.assertEqual(worker_status(dict(report(), reportSource="manual", workerRevision=10))[1]["background_revision"],10)
 
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")
