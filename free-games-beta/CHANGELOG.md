@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.13 (candidate, not released)
+## 0.2.0-beta.13
 
 - Add a private, persistent SQLite history of observed confirmation-only metadata under app data. Deduplicate repeated snapshots and restarts, keep confirmed count separate, and do not infer or backfill titles from the already-owned library. The history only covers observed confirmation events; older and fallback count-only claims may be absent.
 - Expose recorded totals, UTC monthly totals, per-store breakdowns, latest 20 confirmation details, and database status. Fab is separate; no additional claims or duplicate push alerts arise from history imports.

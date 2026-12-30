@@ -190,7 +190,7 @@ In the extension popup, open **Reporting diagnostics → Prepare diagnostic repo
 
 After installation, re-import the [existing notification blueprint](../home-assistant/README.md) and reload automations. Preserve the existing device selection and category toggles. Test with the next genuine claim; do not change live counters to simulate an alert.
 
-## Persistent claim history (beta.13 candidate; not released)
+## Persistent claim history (beta.13)
 
 No additional configuration switch is required. With MQTT and opt-in extension reporting enabled, the beta records fresh report confirmation metadata in a private SQLite database at `/data/confirmed-claim-history.sqlite3` (included in app data backups). No network service is added. Importing history does not trigger claims or notifications. Existing upstream `confirmed_count` and the phone blueprint remain unchanged.
 
