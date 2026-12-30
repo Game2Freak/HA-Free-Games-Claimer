@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 blueprint:
   name: Free Games Browser - iPhone alerts
-  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors.
+  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Beta.12 adds confirmed titles and stores when available.
   domain: automation
   input:
     phone:
@@ -129,7 +129,29 @@ action:
   - variables:
       notice: >-
         {% if category == 'claims' %}
-          {{ (trigger.to_state.state | int(0)) - (trigger.from_state.state | int(0)) }} new confirmed game/asset claim(s). Total: {{ trigger.to_state.state }}.
+          {%- set before = trigger.from_state.state | int(0) -%}
+          {%- set after = trigger.to_state.state | int(0) -%}
+          {%- set delta = after - before -%}
+          {%- set a = trigger.to_state.attributes -%}
+          {%- set labels = {'epic':'Epic Games','steam':'Steam','gog':'GOG','indiegala':'IndieGala','prime':'Prime Gaming','fab':'Fab'} -%}
+          {%- set stamp = as_timestamp(a.get('reported_at'), none) -%}
+          {%- set changed = as_timestamp(trigger.to_state.last_changed, none) -%}
+          {%- set rows = a.get('claims', []) -%}
+          {%- set matched = a.get('from_count') == before and a.get('to_count') == after
+              and stamp is not none and changed is not none and -15 <= changed - stamp <= 195
+              and rows is iterable and rows is not string and rows is not mapping -%}
+          {%- set ns = namespace(lines=[]) -%}
+          {%- if matched -%}
+            {%- for row in rows[:10] if row is mapping and row.get('store') in labels -%}
+              {%- if ns.lines | length < delta -%}
+                {%- set title = row.get('title') or 'Title unavailable' -%}
+                {%- set ns.lines = ns.lines + [labels[row.store] ~ ' — ' ~ title] -%}
+              {%- endif -%}
+            {%- endfor -%}
+          {%- endif -%}
+          {{ delta }} new confirmed game/asset claim(s). Total: {{ after }}.
+          {%- if ns.lines %}{{ '\n' ~ (ns.lines | join('\n')) }}{% endif -%}
+          {%- if ns.lines and delta > ns.lines | length %}{{ '\n' ~ (delta - (ns.lines | length)) ~ ' additional claim(s), details unavailable or omitted.' }}{% endif -%}
         {% elif category == 'login' %}
           A store needs you to sign in again: {{ trigger.to_state.name | replace('Free Games Beta ', '') | replace(' login', '') }}.
         {% elif category == 'check_error' %}

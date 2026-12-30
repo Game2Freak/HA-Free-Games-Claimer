@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {useEffect, useState} from "react";
 import {browser} from "wxt/browser";
-import {KEY} from "./haSnapshot";
+import {KEY, KEYS, snapshot} from "./haSnapshot";
 import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, type Diagnostic} from "./haDiagnostics";
 import {runReport, ACCEPTED_KEY, ALARM} from "./haBridge";
 const descriptions: Record<Diagnostic["code"], string> = {
@@ -24,6 +24,7 @@ const descriptions: Record<Diagnostic["code"], string> = {
     invalid_store: "Invalid store state",
     invalid_status: "Invalid check or claim state",
     invalid_history: "Invalid library history",
+    invalid_confirmed_claims: "Invalid confirmed claim details",
     write_failed: "Native host could not save its report",
     unexpected_caller: "Native host rejected the caller",
     host_error: "Unexpected native host error",
@@ -39,6 +40,7 @@ export default function MonitorSwitch() {
     const [message,setMessage] = useState("");
     const [ready,setReady] = useState(false);
     const [working,setWorking] = useState(false);
+    const [copyReport,setCopyReport] = useState("");
     async function refresh() {
         try {
             const value = await browser.storage.local.get([KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY]);
@@ -91,9 +93,30 @@ export default function MonitorSwitch() {
         } catch { setMessage("Could not run the reporting test."); }
         finally { setWorking(false); }
     }
+    async function prepareDiagnosticReport() {
+        try {
+            const value = snapshot(await browser.storage.local.get(KEYS), new Date().toISOString(), null);
+            const report = JSON.stringify({
+                version: browser.runtime.getManifest().version,
+                reportingEnabled: on, permissionGranted: allowed,
+                lastAttempt: diagnostic ? {at: diagnostic.attemptedAt, code: diagnostic.code} : null,
+                lastAutomaticAttempt: background ? {at: background.attemptedAt, code: background.code} : null,
+                generatedAt: value.reportedAt,
+                stores: value.stores,
+            }, null, 2);
+            setCopyReport(report);
+            setMessage("Diagnostic report ready. Use Copy report, or select the text.");
+        } catch { setMessage("Could not prepare diagnostic report."); }
+    }
+    async function copyDiagnosticReport() {
+        try {
+            await navigator.clipboard.writeText(copyReport);
+            setMessage("Diagnostic report copied.");
+        } catch { setMessage("Clipboard unavailable. Select and copy the report text instead."); }
+    }
     return <section aria-label="Home Assistant reporting">
         <h3>Home Assistant reporting</h3>
-        <p>Optional local reporting: store status, timestamps and game titles only. Diagnostics contain no account details or raw errors.</p>
+        <p>Optional local reporting: store status, timestamps and game/asset titles only. Diagnostics contain no account details or raw errors.</p>
         <button type="button" disabled={!ready || working} onClick={() => void toggle()}>{on ? allowed === false ? "Grant reporting permission" : "Disable HA reporting" : "Enable HA reporting"}</button>
         <p>Reporting: {on ? "Enabled" : "Disabled"} · Permission: {allowed === null ? "Unknown" : allowed ? "Granted" : "Missing"}</p>
         <button type="button" disabled={!ready || working} onClick={() => void test()}>{working ? "Please wait…" : "Test reporting now"}</button>
@@ -110,6 +133,11 @@ export default function MonitorSwitch() {
             <p>Next monitoring alarm: {alarm}</p>
             <p>Last native acceptance: {displayTime(lastAccepted)}</p>
             {diagnostic?.scheduleAvailable === false && <p>Next-check schedule unavailable; reporting continues.</p>}
+            <button type="button" onClick={() => void prepareDiagnosticReport()}>Prepare diagnostic report</button>
+            {copyReport && <>
+                <button type="button" onClick={() => void copyDiagnosticReport()}>Copy report</button>
+                <textarea aria-label="Privacy-safe diagnostic report" readOnly rows={6} value={copyReport} onFocus={event => event.currentTarget.select()}/>
+            </>}
         </details>
     </section>;
 }
