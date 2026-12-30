@@ -14,6 +14,9 @@ HOME = Path("/data/home")
 PROFILE = HOME / "chromium"
 RUNTIME = Path("/run/browser")
 AUTH = RUNTIME / "Xauthority"
+SESSION_SOCKET = RUNTIME / "session-bus"
+SESSION_ADDRESS = "unix:path=" + str(SESSION_SOCKET)
+CHROMIUM = "Chromium"
 STATUS = Path("/usr/share/novnc/desktop-status.json")
 DISPLAY = ":0"
 OPTIONS = Path("/data/options.json")
@@ -47,9 +50,11 @@ def browser_env():
 def unprivileged(args):
     return ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--", *args]
 
-def start(name, args, *, browser_user=False, supervisor_service=False):
+def start(name, args, *, browser_user=False, supervisor_service=False, session_bus=False):
     log("Starting " + name)
     env = browser_env()
+    if session_bus:
+        env["DBUS_SESSION_BUS_ADDRESS"] = SESSION_ADDRESS
     if supervisor_service:
         env["SUPERVISOR_TOKEN"] = os.environ.get("SUPERVISOR_TOKEN", "")
     proc = subprocess.Popen(unprivileged(args) if browser_user else args,
@@ -96,17 +101,45 @@ def wait_display():
         time.sleep(.1)
     raise RuntimeError("X server did not become ready")
 
+def start_session_bus():
+    # Keep the session bus alive until after Chromium has exited.
+    SESSION_SOCKET.unlink(missing_ok=True)
+    proc = start("browser session bus",
+                 ["dbus-daemon", "--session", "--nofork", "--address=" + SESSION_ADDRESS],
+                 browser_user=True)
+    for _ in range(50):
+        if stopping or proc.poll() is not None:
+            raise RuntimeError("Browser session bus stopped before becoming ready")
+        try:
+            probe = subprocess.run(unprivileged(["dbus-send", "--bus=" + SESSION_ADDRESS,
+                    "--print-reply", "--dest=org.freedesktop.DBus",
+                    "/org/freedesktop/DBus", "org.freedesktop.DBus.ListNames"]),
+                    env=browser_env(), stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, timeout=1)
+            if probe.returncode == 0:
+                return
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(.1)
+    raise RuntimeError("Browser session bus did not become ready")
+
 def cleanup():
     for name, proc in reversed(children):
         if proc.poll() is None:
             log("Stopping " + name)
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                if name == CHROMIUM:
+                    # Let the browser flush its profile before terminating helpers.
+                    proc.terminate()
+                else:
+                    os.killpg(proc.pid, signal.SIGTERM)
             except ProcessLookupError:
                 pass
             try:
                 proc.wait(timeout=8)
+                log("Stopped " + name)
             except subprocess.TimeoutExpired:
+                log(name + " did not exit in time; forcing shutdown")
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
@@ -140,7 +173,7 @@ def direct_vnc_args(options, password_path=VNC_PASSWORD):
         log("Direct VNC disabled: set a unique random eight-character alphanumeric password.")
         return None
     return ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-            "-listen", "0.0.0.0", "-no6", "-rfbport", "5901", "-forever",
+            "-listen", "0.0.0.0", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5901", "-forever",
             "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)]
 
 def start_direct_vnc(options):
@@ -177,7 +210,7 @@ def main():
     wait_display()
     start("window manager", ["openbox"], browser_user=True)
     start("local VNC", ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-                        "-localhost", "-no6", "-rfbport", "5900", "-forever", "-shared",
+                        "-localhost", "-listen", "127.0.0.1", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5900", "-forever", "-shared",
                         "-noremote", "-nopw"], browser_user=True)
     start("local WebSocket bridge", ["websockify", "127.0.0.1:6080",
                                      "127.0.0.1:5900"], browser_user=True)
@@ -187,10 +220,11 @@ def main():
     except OSError:
         log("Direct VNC could not start; Ingress remains available.")
         VNC_PASSWORD.unlink(missing_ok=True)
-    args = ["dbus-run-session", "--", "chromium", "--user-data-dir=" + str(PROFILE),
+    start_session_bus()
+    args = ["chromium", "--user-data-dir=" + str(PROFILE),
             "--no-first-run", "--no-default-browser-check",
             "--load-extension=" + str(EXTENSION)]
-    start("Chromium", args, browser_user=True)
+    start(CHROMIUM, args, browser_user=True, session_bus=True)
     if options.get("mqtt_reporting") is True:
         try:
             start(MQTT_REPORTER, ["python3", "-u", "/opt/free-games-monitor/mqtt_reporter.py"], supervisor_service=True)

@@ -11,5 +11,6 @@ assert.equal(label('error'), 'Needs attention');
 assert.equal(label('unknown'), 'No current result');
 assert.equal(label(undefined), 'No current result');
 assert.ok(source.includes('Checks and claims disabled'));
+assert.ok(source.includes("fab:'Fab'"));
 assert.ok(source.includes('No current claim result is not a failure'));
 console.log('Store status wording tests passed');

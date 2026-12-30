@@ -12,6 +12,20 @@ assert.equal(value.stores.steam.check.state,'error');
 assert.equal(value.confirmedCount,4);
 assert.equal(value.libraryHistory.length,1);
 assert.equal(value.nextCheckAt,null);
+assert.equal(value.stores.fab.enabled,false);
+assert.equal(value.stores.fab.login,'unknown');
+const fab=snapshot({fabCheck:true,fabLoggedIn:true,fabHealth:{lastOkAt:stamp},
+    fabClaimHealth:{lastError:{at:'2026-12-20T13:00:00Z',detail:'PRIVATE'}},
+    claimHistory:[{title:'Asset',platform:'Fab',claimedAt:stamp,link:'PRIVATE'}],counter:3},stamp,null);
+assert.equal(fab.stores.fab.enabled,true);
+assert.equal(fab.stores.fab.login,'signed_in');
+assert.equal(fab.stores.fab.check.state,'ok');
+assert.equal(fab.stores.fab.claim.state,'error');
+assert.equal(fab.libraryHistory[0].store,'fab');
+assert.equal(fab.confirmedCount,3);
+assert.equal(snapshot({fabCheck:true,fabLoggedIn:false},stamp,null).stores.fab.login,'signed_out');
+assert.ok(!JSON.stringify(fab).includes('PRIVATE'));
+for(const key of ['fabCheck','fabLoggedIn','fabHealth','fabClaimHealth']) assert.ok(KEYS.includes(key));
 assert.ok(!JSON.stringify(value).includes('PRIVATE'));
 assert.ok(!KEYS.some(x=>/password|cookie|token/i.test(x)));
 assert.equal(snapshot({counter:'4'},stamp,null).confirmedCount,null);
@@ -30,6 +44,6 @@ for (const counter of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER+1, {}, '0
     assert.equal(snapshot({counter},stamp,null).confirmedCount,null);
 }
 assert.equal(snapshot({counter:Number.MAX_SAFE_INTEGER},stamp,null).confirmedCount,Number.MAX_SAFE_INTEGER);
-console.log(JSON.stringify(value));
+console.log(JSON.stringify({...value, stores:{...value.stores,fab:fab.stores.fab}, libraryHistory:[...value.libraryHistory,...fab.libraryHistory]}));
 
 assert.equal(snapshot({epicClaimHealth:{lastError:{at:stamp},dismissedAt:stamp}},stamp,null).stores.epic.claim.state,'unknown');

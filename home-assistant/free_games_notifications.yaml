@@ -50,6 +50,7 @@ trigger:
       - sensor.free_games_beta_gog_login
       - sensor.free_games_beta_indiegala_login
       - sensor.free_games_beta_prime_login
+      - sensor.free_games_beta_fab_login
     to: signed_out
     for: "00:01:00"
     id: login
@@ -60,6 +61,7 @@ trigger:
       - sensor.free_games_beta_gog_check
       - sensor.free_games_beta_indiegala_check
       - sensor.free_games_beta_prime_check
+      - sensor.free_games_beta_fab_check
     to: error
     for: "00:02:00"
     id: check_error
@@ -70,6 +72,7 @@ trigger:
       - sensor.free_games_beta_gog_claim
       - sensor.free_games_beta_indiegala_claim
       - sensor.free_games_beta_prime_claim
+      - sensor.free_games_beta_fab_claim
     to: error
     for: "00:02:00"
     id: claim_error
@@ -126,7 +129,7 @@ action:
   - variables:
       notice: >-
         {% if category == 'claims' %}
-          {{ (trigger.to_state.state | int(0)) - (trigger.from_state.state | int(0)) }} new confirmed claim(s). Total: {{ trigger.to_state.state }}.
+          {{ (trigger.to_state.state | int(0)) - (trigger.from_state.state | int(0)) }} new confirmed game/asset claim(s). Total: {{ trigger.to_state.state }}.
         {% elif category == 'login' %}
           A store needs you to sign in again: {{ trigger.to_state.name | replace('Free Games Beta ', '') | replace(' login', '') }}.
         {% elif category == 'check_error' %}

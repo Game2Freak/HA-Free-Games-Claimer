@@ -29,3 +29,15 @@ class BetaPresentationTests(unittest.TestCase):
         for path in (ROOT / "README.md", ROOT / "VALIDATION.md", ROOT / "RELEASE_CHECKLIST.md",
                      BETA / "README.md", BETA / "CHANGELOG.md"):
             self.assertTrue(path.read_text().strip(), str(path))
+
+    def test_fab_notification_categories(self):
+        class BlueprintLoader(yaml.SafeLoader):
+            pass
+        BlueprintLoader.add_constructor("!input", lambda loader, node: loader.construct_scalar(node))
+        blueprint = yaml.load((ROOT / "home-assistant/free_games_notifications.yaml").read_text(),
+                              Loader=BlueprintLoader)
+        for category, suffix in (("login", "login"), ("check_error", "check"), ("claim_error", "claim")):
+            trigger = next(t for t in blueprint["trigger"] if t["id"] == category)
+            expected = {f"sensor.free_games_beta_{store}_{suffix}"
+                        for store in ("epic", "steam", "gog", "indiegala", "prime", "fab")}
+            self.assertEqual(set(trigger["entity_id"]), expected)

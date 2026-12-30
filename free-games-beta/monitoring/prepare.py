@@ -15,8 +15,10 @@ def replace_once(text, before, after):
 def plan(root):
     src = root / "wxt-dev-wxt"
     checks = {
-        "entrypoints/utils/loginState.ts": ["epicLoggedIn","steamLoggedIn","gogLoggedIn","indieGalaLoggedIn","primeGamingLoggedIn"],
-        "entrypoints/utils/health.ts": ["epicHealth","steamHealth","gogHealth","indieGalaHealth","primeGamingHealth","lastOkAt","lastError","ClaimHealth"],
+        "entrypoints/utils/loginState.ts": ["epicLoggedIn","steamLoggedIn","gogLoggedIn","indieGalaLoggedIn","primeGamingLoggedIn","fabLoggedIn"],
+        "entrypoints/utils/health.ts": ["epicHealth","steamHealth","gogHealth","indieGalaHealth","primeGamingHealth","fabHealth","lastOkAt","lastError","ClaimHealth"],
+        "entrypoints/enums/platforms.ts": ['Fab = "Fab"'],
+        "entrypoints/background.ts": ['"fabCheck"'],
         "entrypoints/utils/claimHistory.ts": ['"claimHistory"', "claimedAt", "title", "platform"],
         "entrypoints/utils/newGames.ts": ['"lastCheckAt"'],
         "entrypoints/utils/confirmedClaims.ts": ['"counter"'],

@@ -77,7 +77,7 @@ The optional reporter uses Supervisor's MQTT service information; no additional 
 
 ## Credits and source
 
-[Free Game Claimer](https://github.com/spin311/epic-free-games-claim) by [spin311](https://github.com/spin311) and contributors. [Support upstream](https://github.com/sponsors/spin311). This unofficial fork preserves upstream GPL-3.0 licensing and adds an independently maintained GPL-3.0-only reporting overlay. Exact revision: 1f26522748b5125a31f576a587a3cad69e623452. Build recipe and overlay are in this repository; the exact modified source archive, upstream license and revision are also included in the image at /usr/share/doc/free-games-monitor. The build uses no additional account authentication changes.
+[Free Game Claimer](https://github.com/spin311/epic-free-games-claim) by [spin311](https://github.com/spin311) and contributors. [Support upstream](https://github.com/sponsors/spin311). This unofficial fork preserves upstream GPL-3.0 licensing and adds an independently maintained GPL-3.0-only reporting overlay. Beta.8 candidate exact revision: b6a7c323a918671686e8f52711b9c8a892a24746 (4.4.1). Build recipe and overlay are in this repository; the exact modified source archive, upstream license and revision are also included in the image at /usr/share/doc/free-games-monitor. The build uses no additional account authentication changes.
 
 Beta.6 was verified running on a Raspberry Pi 4 with healthy native messaging/MQTT, all five monitored stores last observed signed in, and the confirmed counter increasing after a scheduled check. This is not a guarantee of successful claims on every store or host.
 
@@ -88,8 +88,49 @@ MQTT exposes `sensor.free_games_beta_extension_version`, `sensor.free_games_beta
 
 ## Understanding store results
 
-The Ingress status page shows the last observed result. **Last result OK** means the stage has reported a success, not that a game was necessarily available or newly claimed. **Needs attention** means the monitor has an unresolved failure report. **No current result** means no usable current result was observed (including a dismissed warning); it is not a failure or proof that no games were available. A disabled store is labelled separately. The MQTT state values remain `ok`, `error`, `unknown` and `disabled`; existing Lovelace and notification automations are not affected. Check the extension popup for actual account prompts or claim details. Fab-specific results are not monitored.
+The Ingress status page shows the last observed result. **Last result OK** means the stage has reported a success, not that a game was necessarily available or newly claimed. **Needs attention** means the monitor has an unresolved failure report. **No current result** means no usable current result was observed (including a dismissed warning); it is not a failure or proof that no games were available. A disabled store is labelled separately. The MQTT state values remain `ok`, `error`, `unknown` and `disabled`; existing Lovelace and notification automations are not affected. Check the extension popup for actual account prompts or claim details. In beta.8 Fab is included as a sixth monitored store. Existing MQTT IDs are unchanged; the upstream confirmed counter includes both games and Fab assets.
 
 ## Notifications and troubleshooting
 
 See [notification setup](../home-assistant/README.md) for nine independent automation categories and the import URL. If monitoring stops, check that both the extension HA reporting switch and add-on MQTT option are enabled, the broker is available, and the native report is fresh. If an individual claim status is unknown, do not force a new claim; wait for a genuine offer or inspect the extension popup. For an upstream version update, wait for a tested beta image rather than installing another copy of the extension. For rollback, keep a Home Assistant app backup including data and use the supported restore procedure; versioned registry images are not overwritten. Never uninstall with data removal to troubleshoot.
+
+## Fab assets (beta.8 candidate)
+
+Fab is optional, off by default in upstream. Open Fab directly in the beta browser and sign in to your own Epic account. Read and accept any required terms yourself, then enable Fab and grant its requested site permission in the extension only if desired. Upstream 4.4.1 addresses the sign-in detection issue described in [#541](https://github.com/spin311/epic-free-games-claim/issues/541); it does not guarantee that the website will accept a login. If Fab rejects sign-in or requests verification, complete the ordinary site flow or contact the store. Do not change browser security settings.
+
+With HA reporting enabled, the existing MQTT device adds:
+- `sensor.free_games_beta_fab_login`
+- `sensor.free_games_beta_fab_check`
+- `sensor.free_games_beta_fab_claim`
+
+Fab disabled reports disabled; an unknown login is not a sign-out. The existing confirmed count includes games and assets; recently recorded titles are not a substitute for that count. Existing notification categories and IDs remain unchanged. Re-import the updated notification blueprint using its existing source URL and reload automations to include Fab in the three store alert categories. Old five-store report snapshots may briefly be unavailable until the updated extension publishes a fresh six-store report. No browser data migration or reinstallation is needed.
+
+## Desktop startup and shutdown troubleshooting (beta.8 candidate)
+
+The startup maintenance candidate corrects a known Debian Chromium shared-memory
+probe that can receive more than one value on some container mount layouts. It
+keeps the normal Debian launcher and sandbox, using the actual filesystem's
+available space to retain the distribution's shared-memory fallback policy.
+The original warning was observed on the Raspberry Pi, but the installed
+package's exact mount output was not independently captured.
+
+The local Ingress VNC listener remains IPv4 loopback only (5900); optional
+direct VNC remains password-protected on 5901 with the configured private
+network host-port mapping. Both use IPv4 explicitly. No option or default
+changes, and no new network ports.
+
+The private browser session D-Bus process starts before Chromium and stops
+after it. The launcher requests a graceful browser shutdown first and logs
+if it must force termination. This is intended to reduce shutdown-time
+D-Bus/zygote errors and protect profile writes. A missing container system
+D-Bus service or UPower message can still occur; the add-on does not provide
+host power-management services or connect to the host system bus. Do not
+disable the browser sandbox or change Home Assistant protections to silence
+such messages. Persistent startup errors, browser exit, stale reports or
+unreachable Ingress need investigation rather than suppression.
+
+After an update, check Ingress, optional VNC, heartbeat, the extension version,
+all store sign-in states and the previously observed confirmed count. Restart
+only after ordinary browser use has finished and inspect both shutdown and
+startup timestamps in Logs. Existing profiles and Configuration remain intact;
+keep an add-on backup and use the supported restore process if needed.

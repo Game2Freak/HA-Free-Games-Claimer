@@ -17,9 +17,9 @@ from native_host import validate
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 FRESH_SECONDS = 180
 TOPIC = "free_games_beta"
-STORES = ("epic", "steam", "gog", "indiegala", "prime")
+STORES = ("epic", "steam", "gog", "indiegala", "prime", "fab")
 LABELS = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG",
-          "indiegala": "IndieGala", "prime": "Prime Gaming"}
+          "indiegala": "IndieGala", "prime": "Prime Gaming", "fab": "Fab"}
 STOP = False
 EXTENSION_MANIFEST = Path("/opt/free-games-monitor/extension/manifest.json")
 RELEASE_URL = "https://api.github.com/repos/spin311/epic-free-games-claim/releases/latest"

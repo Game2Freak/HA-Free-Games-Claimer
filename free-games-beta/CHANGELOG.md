@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0-beta.8 (candidate; not published)
+
+- Correct the known Debian Chromium shared-memory probe when present; keep the distribution launcher and sandbox.
+- Keep the private browser session bus alive during graceful Chromium shutdown, with a bounded timeout and explicit forced-shutdown logging.
+- Explicitly restrict both VNC listeners to IPv4 while retaining the private Ingress loopback and optional password-protected direct VNC ports.
+- Add desktop startup and VNC listener regression checks on both native build runners. Document remaining container-only D-Bus/UPower messages.
+- Pin upstream 4.4.1, including the upstream fix for Fab sign-in detection before the first check ([issue #541](https://github.com/spin311/epic-free-games-claim/issues/541)). No custom authentication code.
+- Add Fab as a sixth monitored store across native reports, MQTT, Ingress and notification blueprint; include Fab titles in recent history. Upstream confirmed count covers games and assets. Fab remains off by default. Existing IDs and profile preserved. Re-import the existing blueprint after release to include Fab alerts.
+- Preserve Configuration option keys/defaults and update descriptions/documentation. Stable unchanged.
+
 ## 0.2.0-beta.7
 
 - Add English Configuration labels, explanations, defaults, restart guidance and VNC network description.

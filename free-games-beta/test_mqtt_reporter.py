@@ -24,19 +24,38 @@ class ReporterTests(unittest.TestCase):
             for age in (30, 181, -30):
                 p.write_text(json.dumps(report(age)))
                 self.assertEqual(fresh_report(p, NOW) is not None, age == 30)
+            legacy = report()
+            del legacy["stores"]["fab"]
+            p.write_text(json.dumps(legacy))
+            self.assertIsNone(fresh_report(p, NOW))
             p.write_text("{}")
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 24)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 24)
+        self.assertEqual(len(configs), 27)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 27)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
     def test_states(self):
         values, attrs = states(report())
         self.assertEqual(values["epic_login"], "signed_in")
         self.assertEqual(values["steam_login"], "disabled")
-        self.assertEqual(values["confirmed_count"], 2)
+        self.assertEqual(values["fab_login"], "disabled")
         self.assertEqual(attrs, {"games": []})
+        active = report()
+        active["stores"]["fab"]["enabled"] = True
+        active["stores"]["fab"]["login"] = "signed_out"
+        active["stores"]["fab"]["claim"]["state"] = "error"
+        active["libraryHistory"] = [{"store":"fab","title":"Asset","recordedAt":NOW.isoformat(timespec="seconds")}]
+        values, attrs = states(active)
+        self.assertEqual(values["fab_login"], "signed_out")
+        self.assertEqual(values["fab_check"], "ok")
+        self.assertEqual(values["fab_claim"], "error")
+        self.assertEqual(values["confirmed_count"], 2)
+        self.assertEqual(attrs["games"][0]["store"], "fab")
+        configs = {p["default_entity_id"] for _, p in discovery("test")}
+        for stage in ("login","check","claim"):
+            self.assertIn("sensor.free_games_beta_fab_"+stage, configs)
+        self.assertEqual(values["confirmed_count"], 2)
 
 
     def test_version_monitor(self):

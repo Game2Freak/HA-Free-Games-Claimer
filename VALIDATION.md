@@ -36,3 +36,14 @@ Ingress URL generation also passed in a stubbed browser DOM.
 - Kept the original beta.6 config version during candidate validation and release staging.
 - Local translation coverage, documentation tests, status-wording tests and JavaScript syntax checks passed. No upstream or MQTT schema changes.
 - [Native beta builds](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52644821939), [repository validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52644821885), [image publication](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52645035657) and [both anonymous image pulls](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52645431344) passed. Home Assistant Configuration display and profile persistence must still be verified on the installed beta.7. Follow RELEASE_CHECKLIST.md.
+
+## Beta.8 desktop maintenance candidate (30 December 2026)
+
+- Local Python compilation and three targeted regression tests passed: shared-memory shell probe, direct-VNC flags and graceful shutdown ordering.
+- The local sandbox denied D-Bus socket creation; actual D-Bus readiness and IPv4/IPv6 VNC socket checks are queued for native CI. Docker is not available locally.
+- Both native image builds, runtime verification, immutable image publication, anonymous architecture pulls, and Raspberry Pi acceptance remain required before activating 0.2.0-beta.8 in config.yaml.
+- Beta.7 baseline: device heartbeat healthy, extension 4.4.0/current, five stores reported signed in, confirmed count 3. User confirmed the Configuration page looked good.
+- Initial native builds and desktop regression steps passed, but the VNC runtime step timed out on both architectures ([run](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52647265838)); this is not a passing VNC validation. The revised test uses explicit Xvfb, unbuffered output and bounded process/time limits.
+- Beta.8 Fab follow-up: pin upstream 4.4.1; locally verified overlay anchors against fetched source files from the exact commit, synthetic snapshot/native validation, presentation/blueprint tests, four pure reporter tests (local MQTT import stub, no broker), and Python syntax. Live Fab sign-in and notifications are not yet verified. The schema still uses version 1 with six explicit store rows; old five-row reports expire until the new extension publishes. Retain existing IDs and confirmed counter, add three Fab sensors. Native build, VNC smoke, public image and device checks required.
+
+- Fab candidate first native run: builds, static checks and image contents passed; both VNC smoke checks found an unexpected IPv6 listener. Explicitly disable the library-level IPv6 port and repeat the same smoke test before release.
