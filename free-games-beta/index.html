@@ -36,6 +36,7 @@ dt {color:#c5d2df} dd {margin:0 0 .6rem;font-weight:600}
 <div id="monitor-detail" hidden>
 <dl id="summary"></dl>
 <h3>Stores</h3>
+<p><small>Last observed results only. A successful check does not mean a game was available. No current claim result is not a failure; a claim-stage success is not necessarily a newly claimed game.</small></p>
 <div id="stores"></div>
 <h3>Recent library history</h3>
 <p><small>Includes previously owned titles, not necessarily new claims.</small></p>
@@ -106,6 +107,9 @@ function make(tag, text) {
     el.textContent = text;
     return el;
 }
+function storeStageLabel(value) {
+    return ({ok:'Last result OK', error:'Needs attention', unknown:'No current result'})[value] ?? 'No current result';
+}
 function pair(label, value) {
     return [make('dt', label), make('dd', value)];
 }
@@ -128,7 +132,7 @@ async function refreshMonitor() {
             const data = status.stores[key];
             const card = document.createElement('article');
             card.append(make('h4', name), make('p', (data.enabled ? 'Enabled' : 'Disabled') + ' · ' + ({signed_in:'Signed in',signed_out:'Signed out',unknown:'Login unknown'}[data.login] ?? 'Unknown')),
-                make('p', 'Check: ' + data.check.state + ' · Claim: ' + data.claim.state),
+                make('p', data.enabled ? 'Check: ' + storeStageLabel(data.check.state) + ' · Claim: ' + storeStageLabel(data.claim.state) : 'Checks and claims disabled'),
                 make('small', 'Last successful check: ' + formatTime(data.check.lastOkAt) + ' · Last successful claim stage: ' + formatTime(data.claim.lastOkAt)));
             return card;
         });

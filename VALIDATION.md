@@ -24,3 +24,15 @@ checks but does not run a live Home Assistant Supervisor or authenticate to stor
 7. If Chromium cannot initialize its sandbox, stop and report the log; do not
    disable the sandbox or loosen host security.
 Ingress URL generation also passed in a stubbed browser DOM.
+
+## Beta.6 release and device verification (29–30 December 2026)
+
+- [Native AMD64 and ARM64 beta validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52616548500) passed.
+- [Image publication](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52617755333) and [anonymous native pulls](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52618177097) passed.
+- Live Raspberry Pi 4: beta.6 installed, extension 4.4.0/current, heartbeat healthy, five stores reported signed in. After a scheduled check the confirmed count increased from 2 to 3; the claim and check-completed notifications triggered. Push receipt is not independently verified.
+
+## Beta.7 candidate acceptance
+
+- Maintain the original beta.6 config version during candidate validation and release staging.
+- Check every option/port has a readable English description and that all docs are present; test display terminology on the Ingress status page. No upstream or MQTT schema changes intended.
+- Native builds and public image download checks required before activation; actual Home Assistant Configuration display and profile persistence must be verified after installation. Follow RELEASE_CHECKLIST.md.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.7 (candidate; not released)
+
+- Add English Configuration labels, explanations, defaults, restart guidance and VNC network description.
+- Clarify store check/claim wording on the Ingress status page; distinguish no current result from a reported issue and disabled stores. No change to MQTT state values or claim logic.
+- Refresh repository and beta README, setup documentation, validation record and notification guidance; add release checklist and automated translation/wording tests.
+- Keep upstream 4.4.0, all existing option keys/defaults, profile, MQTT discovery IDs and automations unchanged. Stable remains unchanged.
+
 ## 0.2.0-beta.6
 
 - Update pinned upstream to 4.4.0, adapt synchronous background entry and include Epic unlock alarm.

@@ -17,6 +17,21 @@ The report is local and readable through administrator-only Ingress. Do not shar
 
 Starting with v0.2.0-beta.4, Home Assistant downloads the tested image from GitHub Container Registry rather than compiling Chromium and the extension locally. The version tag is shared by native AMD64 and ARM64 builds; Docker chooses the right architecture automatically. The browser profile remains in the existing persistent /data volume. No additional account or registry credentials should be required. The main add-on remains independently maintained.
 
+## Configuration (beta.7)
+
+The Configuration tab uses readable English setting names and descriptions. Underlying option keys, existing saved values and defaults have not changed. Save and restart the add-on after changing its options or Network mapping.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Home Assistant monitoring (MQTT) (`mqtt_reporting`) | Off | Enable the optional MQTT discovery reporter. Requires a broker, MQTT integration and HA reporting in the extension. |
+| Enable direct VNC access (`direct_vnc`) | Off | Optional native VNC access; Ingress works without it. |
+| Direct VNC password (`vnc_password`) | Blank | Only needed for direct VNC: a unique random eight-character ASCII alphanumeric password. |
+| Desktop width (pixels) (`desktop_width`) | 1280 | Allowed range 640–2560; applies to both interfaces. |
+| Desktop height (pixels) (`desktop_height`) | 800 | Allowed range 480–1600; applies to both interfaces. |
+| Network: optional direct VNC host port (`5901/tcp`) | Disabled | Map to an unused host port such as 5906 for beta, only on a trusted LAN or VPN. |
+
+If a label is missing, reload the app store and reopen Configuration; a current Supervisor/frontend is required. Labels are supplied through `translations/en.yaml`.
+
 ## Optional direct VNC (Remoter Pro and other VNC clients)
 
 Ingress continues to work regardless of the direct VNC setting. Direct VNC is off
@@ -64,9 +79,17 @@ The optional reporter uses Supervisor's MQTT service information; no additional 
 
 [Free Game Claimer](https://github.com/spin311/epic-free-games-claim) by [spin311](https://github.com/spin311) and contributors. [Support upstream](https://github.com/sponsors/spin311). This unofficial fork preserves upstream GPL-3.0 licensing and adds an independently maintained GPL-3.0-only reporting overlay. Exact revision: 1f26522748b5125a31f576a587a3cad69e623452. Build recipe and overlay are in this repository; the exact modified source archive, upstream license and revision are also included in the image at /usr/share/doc/free-games-monitor. The build uses no additional account authentication changes.
 
-The candidate compatibility workflow previously validated an upstream build. This beta still needs a real Home Assistant/Chromium native messaging test. Do not assume a desktop health check confirms a store check or claim.
+Beta.6 was verified running on a Raspberry Pi 4 with healthy native messaging/MQTT, all five monitored stores last observed signed in, and the confirmed counter increasing after a scheduled check. This is not a guarantee of successful claims on every store or host.
 
 
 ## Extension versions and alerts (beta.6)
 
-MQTT exposes `sensor.free_games_beta_extension_version`, `sensor.free_games_beta_upstream_version`, and `sensor.free_games_beta_extension_update` (available/current/unknown). The installed version comes from the packaged manifest. The public upstream latest-release endpoint is queried at most once every six hours on success, or every 15 minutes on failure; no credentials or private game history are sent. A newer upstream release requires a tested add-on image, not an in-place extension update. See [notification setup](../home-assistant/README.md). The beta.6 images passed native builds and anonymous public download checks; live device acceptance is still required.
+MQTT exposes `sensor.free_games_beta_extension_version`, `sensor.free_games_beta_upstream_version`, and `sensor.free_games_beta_extension_update` (available/current/unknown). The installed version comes from the packaged manifest. The public upstream latest-release endpoint is queried at most once every six hours on success, or every 15 minutes on failure; no credentials or private game history are sent. A newer upstream release requires a tested add-on image, not an in-place extension update. See [notification setup](../home-assistant/README.md). The beta.6 images passed native builds and anonymous public download checks, and the installed version and upstream release sensors were live-verified.
+
+## Understanding store results
+
+The Ingress status page shows the last observed result. **Last result OK** means the stage has reported a success, not that a game was necessarily available or newly claimed. **Needs attention** means the monitor has an unresolved failure report. **No current result** means no usable current result was observed (including a dismissed warning); it is not a failure or proof that no games were available. A disabled store is labelled separately. The MQTT state values remain `ok`, `error`, `unknown` and `disabled`; existing Lovelace and notification automations are not affected. Check the extension popup for actual account prompts or claim details. Fab-specific results are not monitored.
+
+## Notifications and troubleshooting
+
+See [notification setup](../home-assistant/README.md) for nine independent automation categories and the import URL. If monitoring stops, check that both the extension HA reporting switch and add-on MQTT option are enabled, the broker is available, and the native report is fresh. If an individual claim status is unknown, do not force a new claim; wait for a genuine offer or inspect the extension popup. For an upstream version update, wait for a tested beta image rather than installing another copy of the extension. For rollback, keep a Home Assistant app backup including data and use the supported restore procedure; versioned registry images are not overwritten. Never uninstall with data removal to troubleshoot.
