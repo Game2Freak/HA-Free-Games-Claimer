@@ -149,7 +149,7 @@ In the beta desktop, open the bundled **Free Game Claimer (HA Monitor)** popup a
 No new configuration options are required. The release keeps the existing profile and upstream extension revision. Both architecture images were built and public pulls verified before activation.
 
 
-## Extension update reliability (beta.10 candidate)
+## Extension update reliability (beta.10)
 
 Chromium uses the bundled four-part version (4.4.1.10) to distinguish this build from beta.9 even when the upstream code remains at 4.4.1. The displayed upstream version and MQTT version comparison are unchanged. The public key, extension ID, native host name, permission switch and profile path are unchanged. Future beta releases must increment the overlay revision in monitoring/prepare.py, update the build checks, and verify the image before advertising it.
 
