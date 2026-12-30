@@ -71,17 +71,34 @@ def framed_reply(message):
     sys.stdout.buffer.flush()
 
 def receive():
+    # Only fixed diagnostic codes leave this process; never include report contents
+    # or exception text (which can include private paths or data).
     if os.getuid() == 0 or len(sys.argv)<2 or sys.argv[1] != ORIGIN:
-        raise ValueError("Unexpected caller")
+        return {"accepted":False, "reason":"unexpected_caller"}
     header=sys.stdin.buffer.read(4)
-    if len(header)!=4: raise ValueError("Missing frame")
+    if len(header)!=4: return {"accepted":False, "reason":"invalid_frame"}
     size=struct.unpack("<I",header)[0]
-    if not 1 <= size <= MAX: raise ValueError("Invalid size")
+    if not 1 <= size <= MAX: return {"accepted":False, "reason":"invalid_frame"}
     packet=sys.stdin.buffer.read(size)
-    if len(packet)!=size: raise ValueError("Truncated report")
-    report=validate(json.loads(packet))
-    write_report(report,Path.home()/".local/share/ha-free-games-monitor")
-    framed_reply({"accepted":True})
+    if len(packet)!=size: return {"accepted":False, "reason":"invalid_frame"}
+    try:
+        report=validate(json.loads(packet))
+    except (ValueError, TypeError, OverflowError):
+        return {"accepted":False, "reason":"invalid_report"}
+    try:
+        write_report(report,Path.home()/".local/share/ha-free-games-monitor")
+    except (OSError, ValueError, TypeError):
+        return {"accepted":False, "reason":"write_failed"}
+    return {"accepted":True}
+
+def respond():
+    try:
+        reply = receive()
+    except Exception:
+        reply = {"accepted":False, "reason":"host_error"}
+    if not reply["accepted"]:
+        print("HA native monitoring: " + reply["reason"], file=sys.stderr, flush=True)
+    framed_reply(reply)
 
 def install():
     if os.getuid()==0: raise ValueError("Install as the desktop user, never root")
@@ -98,6 +115,5 @@ if __name__=="__main__":
     if sys.argv[1:] == ["--install"]:
         install()
     else:
-        try: receive()
-        except Exception:
-            framed_reply({"accepted":False})
+        respond()
+

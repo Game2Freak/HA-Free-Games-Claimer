@@ -53,3 +53,11 @@ Ingress URL generation also passed in a stubbed browser DOM.
 - [Repository validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52703665070) and [native ARM64/AMD64 image validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52703665001) passed, including private VNC listeners, authentication types, extension manifest 4.4.1, and MQTT unit tests. The explicit library IPv6 port disable resolved the prior socket assertion on both architectures.
 - [Image publication](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52703922115) and [anonymous native pulls](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52704305387) passed. Config version activated only afterwards.
 - Pi acceptance pending: actual Fab sign-in, all existing store sessions, fresh six-store report, retained confirmed count, Ingress/VNC and phone notification delivery. Re-import existing notification blueprint to add Fab triggers. Stable unchanged.
+
+
+## Beta.9 diagnostic candidate (30 December 2026)
+
+- Beta.8 was installed but the monitoring feed became unavailable even after the opt-in switch was toggled. MQTT connected; the precise failure stage was not established.
+- Local: synthetic report and schema validation, reporting result scenarios (including disabled consent, missing permission, rejected acknowledgement and thrown errors), native frame/acknowledgement tests, overlay compatibility anchors and Python syntax checks passed.
+- Existing desktop regression tests: three passed; actual D-Bus socket creation was blocked by the authoring environment. Native AMD64/ARM64 build, real Chromium popup, real native messaging, MQTT recovery, and persistent profile on the Raspberry Pi still require verification.
+- Stable remains untouched. Keep installed beta.8 until validated beta.9 images are published and checked.

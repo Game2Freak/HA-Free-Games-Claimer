@@ -220,6 +220,7 @@ def run_session(node, release_monitor=None):
             raise ConnectionError("MQTT connection unavailable")
         print("MQTT reporting connected", flush=True)
         next_discovery = 0
+        last_feed_state = None
         while not STOP and client.is_connected():
             if time.monotonic() >= next_discovery:
                 for topic, payload in discovery(node):
@@ -232,7 +233,11 @@ def run_session(node, release_monitor=None):
                 for key, value in values.items():
                     publish(client, f"{root}/{key}", "None" if value is None else str(value))
                 publish(client, f"{root}/recent_games_attributes", attrs)
-            publish(client, f"{root}/availability", "online" if report is not None else "offline", retain=True)
+            feed_state = "online" if report is not None else "offline"
+            publish(client, f"{root}/availability", feed_state, retain=True)
+            if feed_state != last_feed_state:
+                print("MQTT monitoring feed: " + ("online (fresh snapshot published)" if report is not None else "offline (snapshot missing, invalid or stale)"), flush=True)
+                last_feed_state = feed_state
             for _ in range(15):
                 if STOP or not client.is_connected():
                     break
@@ -265,4 +270,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

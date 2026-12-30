@@ -5,7 +5,7 @@
 1. Start the beta and open its Web UI. Wait until all desktop processes are running.
 2. Open the browser desktop. Open Chromium's extensions menu and look for **Free Game Claimer (HA Monitor)**. If it is absent, visit chrome://extensions, enable Developer mode and use Load unpacked, choosing /opt/free-games-monitor/extension.
 3. Open the extension popup; click **Enable HA reporting** and approve the native messaging permission. No store login is needed for the first heartbeat test.
-4. Return to the beta Web UI using the Home Assistant sidebar. A report should arrive within about a minute; allow up to three minutes. If no report arrives, check that reporting is enabled and send the add-on logs (redact personal information).
+4. Return to the beta Web UI using the Home Assistant sidebar. A report should arrive within about a minute; allow up to three minutes. If no report arrives, check that reporting is enabled and send the add-on logs (redact personal information). In the beta.9 candidate, use the reporting diagnostics described below.
 5. Manually sign in to stores if desired. Complete any verification yourself. Use the upstream UI to configure store activity. The beta doesn't migrate settings or credentials. Stop the stable browser before enabling claiming in beta.
 6. Restart beta and check that its profile and monitoring preference persist. Disable HA reporting and confirm the dashboard becomes stale after three minutes.
 
@@ -134,3 +134,16 @@ all store sign-in states and the previously observed confirmed count. Restart
 only after ordinary browser use has finished and inspect both shutdown and
 startup timestamps in Logs. Existing profiles and Configuration remain intact;
 keep an add-on backup and use the supported restore process if needed.
+
+
+## Reporting diagnostics (beta.9 candidate)
+
+In the beta desktop, open the bundled **Free Game Claimer (HA Monitor)** popup and scroll to **Home Assistant reporting**. There is no need to find Chromium's Errors button.
+
+- **Test reporting now** sends the same allowlisted local monitoring snapshot as the regular one-minute heartbeat. It does not check a store, claim an offer, or change authentication. If reporting is off or native permission is missing, no snapshot is sent.
+- **Reporting diagnostics** shows the extension version, preference, permission, last attempt and result code, next monitoring alarm and last native acceptance. A native acceptance means the local host saved the snapshot, not that MQTT has delivered it. A missing upstream schedule does not stop the report.
+- If the test fails, send the result code and time. `native_unreachable` means Chromium could not obtain a reply; `invalid_report` means the host rejected the snapshot schema; `write_failed` means it could not save the snapshot. Other failures show a fixed stage code; no raw errors are stored.
+- If the test succeeds but Home Assistant remains unavailable, allow up to three minutes and check the add-on Log tab for `HA monitoring report:` and `MQTT monitoring feed:`. These log state changes rather than every polling cycle.
+- Diagnostics contain only fixed result labels and timestamps, not report payloads, account details, URLs, credentials, cookies or raw exception messages. Existing monitoring still reports its normal allowlisted fields locally.
+
+No new configuration options are required. The candidate keeps the existing profile and upstream extension revision. Keep beta.8 installed until the new image is validated and published for both architectures.

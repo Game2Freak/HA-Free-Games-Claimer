@@ -40,7 +40,7 @@ def plan(root):
     changes[background] = 'import {installHAMonitor} from "./utils/haBridge";\n' + replace_once(background.read_text(), "  main() {", "  main() {\n    installHAMonitor();")
     popup = src / "entrypoints/popup/App.tsx"
     changes[popup] = 'import MonitorSwitch from "../utils/haMonitorSwitch";\n' + replace_once(popup.read_text(), "<Footer/>", "<MonitorSwitch/>\n            <Footer/>")
-    for source, dest in [("snapshot.ts","haSnapshot.ts"), ("bridge.ts","haBridge.ts"), ("MonitorSwitch.tsx","haMonitorSwitch.tsx")]:
+    for source, dest in [("snapshot.ts","haSnapshot.ts"), ("diagnostics.ts","haDiagnostics.ts"), ("bridge.ts","haBridge.ts"), ("MonitorSwitch.tsx","haMonitorSwitch.tsx")]:
         target = src / "entrypoints/utils" / dest
         if target.exists():
             raise ValueError(f"Overlay already exists: {target}")
@@ -57,3 +57,4 @@ if __name__ == "__main__":
         for path, content in changes.items():
             path.write_text(content)
     print(f"{'Applied' if args.apply else 'Verified'} {len(changes)} overlay files")
+

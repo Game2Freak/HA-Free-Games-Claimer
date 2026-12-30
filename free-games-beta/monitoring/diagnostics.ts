@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+export const DIAGNOSTIC_KEY = "haMonitorDiagnosticV1";
+export type Source = "background" | "manual";
+const rejectionCodes = ["invalid_frame", "invalid_report", "write_failed", "unexpected_caller", "host_error"] as const;
+type Rejection = typeof rejectionCodes[number];
+export type Code = "accepted" | "disabled" | "permission_missing" | "preference_error" | "permission_error" | "snapshot_error" | "native_unreachable" | "native_rejected" | Rejection;
+export type Diagnostic = {source: Source; attemptedAt: string; code: Code; scheduleAvailable: boolean};
+export function acknowledgement(reply: unknown): Code {
+    if (!reply || typeof reply !== "object") return "native_rejected";
+    const value = reply as {accepted?: unknown; reason?: unknown};
+    if (value.accepted === true) return "accepted";
+    return value.accepted === false && rejectionCodes.includes(value.reason as Rejection) ? value.reason as Rejection : "native_rejected";
+}
+export async function diagnose(steps: {
+    enabled: () => Promise<boolean>;
+    permission: () => Promise<boolean>;
+    snapshot: () => Promise<object>;
+    send: (payload: object) => Promise<unknown>;
+}, source: Source, scheduleAvailable = true, now = () => new Date().toISOString()): Promise<Diagnostic> {
+    let code: Code = "preference_error";
+    const attemptedAt = now();
+    try {
+        code = "preference_error";
+        if (!await steps.enabled()) return {source, attemptedAt, code: "disabled", scheduleAvailable};
+        code = "permission_error";
+        if (!await steps.permission()) return {source, attemptedAt, code: "permission_missing", scheduleAvailable};
+        code = "snapshot_error";
+        const payload = await steps.snapshot();
+        // Recheck consent immediately before sending the allowlisted snapshot.
+        code = "preference_error";
+        if (!await steps.enabled()) return {source, attemptedAt, code: "disabled", scheduleAvailable};
+        code = "permission_error";
+        if (!await steps.permission()) return {source, attemptedAt, code: "permission_missing", scheduleAvailable};
+        code = "native_unreachable";
+        code = acknowledgement(await steps.send(payload));
+    } catch {
+        // Retain the stage code only; never persist exception messages or payloads.
+        return {source, attemptedAt, code, scheduleAvailable};
+    }
+    return {source, attemptedAt, code, scheduleAvailable};
+}
