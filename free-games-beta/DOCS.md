@@ -236,7 +236,7 @@ Two new MQTT entities: `sensor.free_games_beta_scheduled_run_started` and `senso
 
 Re-import the existing notification blueprint if you want the **Scheduled check started** or **Scheduled check finished (summary)** categories, then create one automation per desired category and select your iPhone. You may turn off the old plain **Check completed** automation to avoid receiving both completion alerts. No existing automation needs deletion or recreation. The new alert guards skip duplicate timestamps, stale events and restoration from an unavailable/unknown sensor. Offline events can be missed intentionally rather than replayed. Only the latest start and finish are retained, rather than a delivery queue. See Home Assistant README for instructions.
 
-## Daily/weekly statistics and scheduled-run history (beta.18 candidate; not released)
+## Daily/weekly statistics and scheduled-run history (beta.18)
 
 New MQTT sensors: `sensor.free_games_beta_history_day` and `sensor.free_games_beta_history_week` count confirmation metadata actually recorded in the existing private claim database. Each exposes a six-store `stores` breakdown and period dates. Today uses UTC midnight; week uses Monday 00:00 UTC through the following Monday, not a rolling seven-day window. The existing month/total sensors and upstream confirmed count keep their meanings. Historical claims without observed confirmation details cannot be reconstructed from library ownership. The original SQLite schema is unchanged.
 

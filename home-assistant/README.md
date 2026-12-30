@@ -85,6 +85,6 @@ Re-import the same blueprint source after upgrading the add-on, then create up t
 
 The two fresh increasing-timestamp triggers do not replay old notifications after missing/unavailable feeds. A finish reports the last observed result per store and bounded confirmation-only details observed during the run window, not exact run attribution or proof every claim tab closed. Manual Claim now runs do not produce these two scheduled alerts. A stopped worker has no fabricated completion. No new add-on configuration keys.
 
-## Beta.18 candidate: historical statistics (not released)
+## Beta.18: historical statistics
 
 Two new observed-confirmation count sensors: `sensor.free_games_beta_history_day` and `sensor.free_games_beta_history_week`, with per-store attributes and UTC day/Monday-start week. Existing historical month and total remain unchanged. The separate `sensor.free_games_beta_run_history_total` carries cumulative/period outcome counts and latest 20 observed scheduled-run summaries; `sensor.free_games_beta_run_history_status` reports storage readiness. Do not equate start-only with a failed or ongoing run or sum per-run observed detail counts as exact total claims. All are optional display entities; no blueprint re-import or live dashboard change is required.
