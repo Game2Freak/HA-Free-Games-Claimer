@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 import paho.mqtt.client as mqtt
 from native_host import validate
+from claim_history import ClaimHistory
 
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 FRESH_SECONDS = 180
@@ -139,6 +140,9 @@ def definitions():
         "last_check": ("Last check", "mdi:clock-check-outline", "timestamp"),
         "next_check": ("Next check", "mdi:clock-start", "timestamp"),
         "recent_games": ("Recent games", "mdi:format-list-bulleted", None),
+        "history_status": ("Claim history status", "mdi:database-check-outline", None),
+        "history_total": ("Recorded claims total", "mdi:archive-outline", None),
+        "history_month": ("Recorded claims this month", "mdi:calendar-month-outline", None),
     }
     for key, label in LABELS.items():
         for stage, icon in (("login", "mdi:account-check"), ("check", "mdi:check-circle-outline"),
@@ -163,6 +167,8 @@ def discovery(node):
         # the publisher stops. Preserve the existing feed LWT for all other sensors.
         if key not in INDEPENDENT:
             payload["availability_topic"] = f"{root}/availability"
+        if key == "history_status":
+            payload["entity_category"] = "diagnostic"
         if key == "reporting_status":
             payload["entity_category"] = "diagnostic"
             payload["json_attributes_topic"] = f"{root}/reporting_status_attributes"
@@ -170,7 +176,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key == "confirmed_count" or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+        if key in ("confirmed_count", "history_total", "history_month") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -270,7 +276,7 @@ class ClaimBatch:
                 "reported_at": report["reportedAt"], "claims": claims[:10]}
 
 
-def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None):
+def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None):
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
     # Never recover or publish store data from a rejected snapshot.
@@ -295,6 +301,24 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
         for key, value in values.items():
             publish(client, f"{root}/{key}", "None" if value is None else str(value))
         publish(client, f"{root}/recent_games_attributes", attrs)
+        # Persistence is optional and deliberately isolated from the legacy feed.
+        # Never store data from stale or invalid reports; no replayed alert triggers.
+        if claim_history is not None:
+            try:
+                history = claim_history.observe(report, now)
+            except Exception:
+                # Do not log paths, SQL errors, titles or report contents.
+                history = None
+            if history is None:
+                publish(client, f"{root}/history_status", "storage_error")
+                for key in ("history_total", "history_month"):
+                    publish(client, f"{root}/{key}_attributes", {})
+                    publish(client, f"{root}/{key}", "None")
+            else:
+                publish(client, f"{root}/history_status", history["status"])
+                for key, field in (("history_total", "total"), ("history_month", "month")):
+                    publish(client, f"{root}/{key}_attributes", history[f"{field}_attributes"])
+                    publish(client, f"{root}/{key}", str(history[field]))
     # Keep existing availability topic and semantics for all feed-dependent
     # sensors and notifications. The broker's last will is unchanged.
     publish(client, f"{root}/availability", "online" if report is not None else "offline", retain=True)
@@ -324,12 +348,13 @@ def run_session(node, release_monitor=None):
         next_discovery = 0
         last_feed_state = None
         claim_batch = ClaimBatch()
+        claim_history = ClaimHistory()
         while not STOP and client.is_connected():
             if time.monotonic() >= next_discovery:
                 for topic, payload in discovery(node):
                     publish(client, topic, payload, retain=True)
                 next_discovery = time.monotonic() + 120
-            status = publish_cycle(client, root, release_monitor, claim_batch=claim_batch)
+            status = publish_cycle(client, root, release_monitor, claim_batch=claim_batch, claim_history=claim_history)
             if status != last_feed_state:
                 print("MQTT monitoring feed: " + ("online (fresh snapshot published)" if status == "healthy" else "offline (" + status + ")"), flush=True)
                 last_feed_state = status

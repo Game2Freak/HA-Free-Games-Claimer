@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
+from claim_history import ClaimHistory
 from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -32,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 28)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 28)
+        self.assertEqual(len(configs), 31)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 31)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -142,6 +143,36 @@ class ReporterTests(unittest.TestCase):
                 self.assertEqual(messages["root/confirmed_count_attributes"]["claims"],[{"store":"epic","title":"New"}])
                 self.assertEqual(messages["root/epic_check_attributes"]["last_success_at"],new["reportedAt"])
                 self.assertIsNone(messages["root/fab_check_attributes"]["last_success_at"])
+
+    def test_history_failure_does_not_break_feed(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"report.json"
+            new = report()
+            new["confirmedClaims"] = [{"sequence":2,"store":"fab","title":"Asset","recordedAt":new["reportedAt"]}]
+            p.write_text(json.dumps(new))
+            monitor = Mock()
+            monitor.values.return_value = {}
+            history = ClaimHistory(Path(d)/"history.sqlite3")
+            with patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,p,NOW,claim_history=history),"healthy")
+                messages = {call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/history_total"],"1")
+                self.assertEqual(messages["root/history_status"],"ready")
+                self.assertEqual(messages["root/confirmed_count"],"2")
+                self.assertEqual(messages["root/history_total_attributes"]["stores"]["fab"],1)
+            with patch.object(history,"observe",side_effect=OSError("PRIVATE")), patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,p,NOW,claim_history=history),"healthy")
+                messages = {call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/history_status"],"storage_error")
+                self.assertEqual(messages["root/history_total"],"None")
+                self.assertEqual(messages["root/confirmed_count"],"2")
+                self.assertNotIn("PRIVATE",str(messages))
+                self.assertEqual(messages["root/availability"],"online")
+            p.write_text(json.dumps(report(181)))
+            with patch.object(history,"observe") as collect, patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,p,NOW,claim_history=history),"stale")
+                collect.assert_not_called()
+                self.assertNotIn("root/history_total",{call.args[1] for call in send.call_args_list})
 
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")
