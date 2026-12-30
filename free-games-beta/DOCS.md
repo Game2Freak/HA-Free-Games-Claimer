@@ -180,7 +180,7 @@ Installed extension version and latest published upstream release metadata remai
 
 No additional configuration option or blueprint re-import is required. After installing, find the diagnostic sensor on the existing Free Games Beta MQTT device and verify healthy automatic reports. Do not force a failure on your live system solely to test it; synthetic tests cover stale, missing, invalid and recovery scenarios. Roll back using a pre-upgrade backup, as documented above.
 
-## Detailed claim notifications and per-store diagnostics (beta.12 candidate)
+## Detailed claim notifications and per-store diagnostics (beta.12)
 
 No new configuration options. Enable **Home Assistant monitoring (MQTT)** in the add-on and **HA reporting** in the extension as before. The optional reporter now records up to 50 confirmed-path entries (title if known, source storefront, counter sequence and timestamp) locally in extension storage. It does not infer claims from the upstream Claimed/library list. Entries are not backfilled; some upstream fallback claims only increment the counter. Only bounded matching details from the continuously observed fresh-report interval are published with the confirmed count. The phone notification keeps the original count and shows up to ten labels/titles; missing, late, ambiguous or unmatched details remain count-only. The existing counter is not changed. No additional store requests are made.
 

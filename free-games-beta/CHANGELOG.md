@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.12 (candidate, not yet released)
+## 0.2.0-beta.12
 
 - Capture bounded opt-in title/store metadata only after an upstream confirmed counter increment. Never use previously-owned library history as new claims. Keep a count-only fallback for unknown/missing/ambiguous details, old workers, recovery, or a reporting race.
 - Add confirmed count batch attributes and per-store check/claim last successful/error timestamps to existing MQTT sensors; preserve IDs, heartbeat and availability. Group up to ten known claim details in the existing notification with total and any omitted count. Re-import the existing blueprint after upgrading; do not duplicate automations.

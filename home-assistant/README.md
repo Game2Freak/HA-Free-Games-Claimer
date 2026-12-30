@@ -55,9 +55,9 @@ After beta.11 is installed and MQTT discovery has run, the new diagnostic entity
 
 The diagnostic status remains available when the publisher is running but the extension snapshot is missing or stale; its last_reported_at attribute is only a validated timestamp. Existing heartbeat, store entities, confirmed claims and notification automations retain their original state/availability semantics. Extension version and update metadata now publish independently of the feed. No blueprint re-import is required for this change. Lovelace design changes are handled in the separate dashboard project.
 
-## Beta.12 candidate: confirmed claim details
+## Beta.12: confirmed claim details
 
-After beta.12 is released and installed, re-import the same blueprint URL in Settings → Automations & scenes → Blueprints (use the update/re-import option for the existing blueprint), then reload automations. Do not create a second claim automation. The existing phone and notification category inputs remain unchanged, including the confirmed-claims enable switch.
+After beta.12 is installed, re-import the same blueprint URL in Settings → Automations & scenes → Blueprints (use the update/re-import option for the existing blueprint), then reload automations. Do not create a second claim automation. The existing phone and notification category inputs remain unchanged, including the confirmed-claims enable switch.
 
 The same numeric increase triggers the notification. When fresh, unambiguous confirmation details match that increase, the message lists source storefront and title, up to ten entries, and the confirmed total. Fab assets use the Fab label. If the title is unknown but source is known, the message says Title unavailable. In cases of missing or delayed metadata, reconnect, reset, or an older extension, the original count-only message remains valid. Previously-owned games in the library list never supply these names. No historical claim messages are intentionally replayed.
 
