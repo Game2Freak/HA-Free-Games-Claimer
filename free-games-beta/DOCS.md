@@ -214,7 +214,7 @@ The new `sensor.free_games_beta_worker_status` reports `current`, `outdated`, `l
 
 For a new optional phone warning, re-import the existing notification blueprint and create one automation for **Extension background needs attention** if desired. Keep all existing categories and selections. The warning waits two minutes for an outdated/legacy/unknown report. Do not remove or reinstall the extension to troubleshoot. Profile preservation and automatic upgrade recovery require live acceptance after release.
 
-## Recorded upgrade decision (beta.15 candidate; not released)
+## Recorded upgrade decision (beta.15)
 
 In Reporting diagnostics, the **Upgrade check** entry includes the last observed decision for this bundled version. If it says **Refresh requested**, that means the guard was stored before requesting a reload; it does not prove Chromium performed the reload. Confirm successful recovery with the independently reported Background revision and a fresh accepted report. A previously requested refresh or error is preserved if the page reopens. **Not recorded for this version** can mean the automatic check was disabled or the upgrade page/storage was unavailable; monitoring can still be healthy.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.15 (candidate, not released)
+## 0.2.0-beta.15
 
 - Retain a privacy-safe local upgrade decision for the bundled extension: already current, refresh requested, already attempted, claim in progress or error. Preserve evidence of a reload request or error across the upgrade tab reopening. A request is not proof of a reload; compare with the independently reported worker revision.
 - Show the outcome and timestamp in the popup and copyable diagnostics, and expose them as optional attributes of the existing MQTT background worker sensor. Old reports and disabled monitoring remain compatible; earlier bundle outcomes are ignored. No new settings, entities, notifications, permissions, store requests or profile changes.

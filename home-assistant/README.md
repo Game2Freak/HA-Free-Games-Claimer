@@ -71,6 +71,6 @@ When beta.13 is installed, MQTT discovery will create `sensor.free_games_beta_hi
 
 After beta.14 is installed, the new `sensor.free_games_beta_worker_status` will show current/outdated/legacy_report/unknown, with expected and observed background revision and report source attributes. No existing entity is renamed. Re-import the existing blueprint only if you want the new **Extension background needs attention** category, and create one additional automation choosing the same phone. Existing automations need not be deleted. An optional warning requires two minutes in an attention state. Automatic startup checking is controlled from the add-on Configuration page.
 
-## Beta.15 candidate: upgrade outcome (not released)
+## Beta.15: upgrade outcome
 
 The existing `sensor.free_games_beta_worker_status` retains its state and entity ID and will expose optional attributes `upgrade_result`, `upgrade_checked_at` and `upgrade_bundle`. An outcome of `refresh_requested` is a recorded request, not proof that the reload ran; compare `background_revision` against `expected_revision`. A missing outcome is not a heartbeat failure. The current blueprint and automations need no changes.
