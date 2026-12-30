@@ -7,7 +7,7 @@ An unofficial Home Assistant wrapper for the open-source [Free Game Claimer](htt
 | Channel | Repository URL | How the extension is installed |
 |---|---|---|
 | Stable | `https://github.com/Game2Freak/HA-Free-Games-Claimer` | Install the official browser extension manually; it updates independently. Supervisor builds the desktop image locally. |
-| Beta | `https://github.com/Game2Freak/HA-Free-Games-Claimer#beta-integration` | Prebuilt multi-architecture image with an upstream 4.4.1 candidate pin and opt-in reporting overlay. |
+| Beta | `https://github.com/Game2Freak/HA-Free-Games-Claimer#beta-integration` | Prebuilt multi-architecture image with an upstream 4.4.1 pin and opt-in reporting overlay. |
 
 In Home Assistant OS or a Supervisor-enabled installation, open Settings → Apps (Add-ons) → App store → Repositories. Add the appropriate URL and install the named app. Home Assistant Container and Core alone do not support add-ons. Use the **Free Games Browser (Beta)** entry from the beta repository; the stable channel is maintained on main. Do not enable claiming in both browsers simultaneously; their profiles are separate.
 
@@ -24,7 +24,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Beta: optional MQTT discovery, extension-versus-upstream version information and update alerts; prebuilt container images for ARM64 and AMD64.
 - Beta: nine independently configurable Companion app notification categories through a Home Assistant blueprint.
 - Beta.7: descriptive Configuration labels and clearer Ingress store status wording. Existing options and sensor IDs are preserved.
-- Beta.8 candidate: upstream 4.4.1 (Fab sign-in detection fix), Fab status/reporting, desktop startup/shutdown maintenance, explicit IPv4-only VNC and native health checks. Not yet published.
+- Beta.8: upstream 4.4.1 (Fab sign-in detection fix), Fab status/reporting, desktop startup/shutdown maintenance, explicit IPv4-only VNC and native health checks.
 
 A desktop heartbeat is not proof of authentication or a successful claim. Recent library history may include already-owned titles; do not count it as new claims. Fab assets are monitored in beta.8; the upstream confirmed count includes confirmed game and asset claims. Fab is off by default. The browser does not bypass authentication or store restrictions. VNC is off by default and must not be exposed publicly.
 

@@ -47,3 +47,9 @@ Ingress URL generation also passed in a stubbed browser DOM.
 - Beta.8 Fab follow-up: pin upstream 4.4.1; locally verified overlay anchors against fetched source files from the exact commit, synthetic snapshot/native validation, presentation/blueprint tests, four pure reporter tests (local MQTT import stub, no broker), and Python syntax. Live Fab sign-in and notifications are not yet verified. The schema still uses version 1 with six explicit store rows; old five-row reports expire until the new extension publishes. Retain existing IDs and confirmed counter, add three Fab sensors. Native build, VNC smoke, public image and device checks required.
 
 - Fab candidate first native run: builds, static checks and image contents passed; both VNC smoke checks found an unexpected IPv6 listener. Explicitly disable the library-level IPv6 port and repeat the same smoke test before release.
+
+## Beta.8 release gates passed (30 December 2026)
+
+- [Repository validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52703665070) and [native ARM64/AMD64 image validation](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52703665001) passed, including private VNC listeners, authentication types, extension manifest 4.4.1, and MQTT unit tests. The explicit library IPv6 port disable resolved the prior socket assertion on both architectures.
+- [Image publication](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52703922115) and [anonymous native pulls](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52704305387) passed. Config version activated only afterwards.
+- Pi acceptance pending: actual Fab sign-in, all existing store sessions, fresh six-store report, retained confirmed count, Ingress/VNC and phone notification delivery. Re-import existing notification blueprint to add Fab triggers. Stable unchanged.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.8 (candidate; not published)
+## 0.2.0-beta.8
 
 - Correct the known Debian Chromium shared-memory probe when present; keep the distribution launcher and sandbox.
 - Keep the private browser session bus alive during graceful Chromium shutdown, with a bounded timeout and explicit forced-shutdown logging.
