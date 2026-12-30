@@ -14,7 +14,7 @@ concurrency:
 # Only update free-games-beta/config.yaml after anonymous pulls succeed.
 # Never replace an existing versioned manifest.
 env:
-  RELEASE_VERSION: "0.2.0-beta.9"
+  RELEASE_VERSION: "0.2.0-beta.10"
   IMAGE: ghcr.io/game2freak/free-games-beta
   STAGING: candidate-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -42,6 +42,8 @@ jobs:
           node-version: '24'
       - name: Validate synthetic report
         run: |
+          node free-games-beta/monitoring/test_diagnostics.mjs
+          python3 -m unittest discover -s free-games-beta/monitoring -p 'test_*.py' -v
           node free-games-beta/monitoring/test_snapshot.mjs > report.json
           PYTHONPATH=free-games-beta/monitoring python3 -c 'import json; from native_host import validate; validate(json.load(open("report.json")))'
 
@@ -89,8 +91,8 @@ jobs:
           test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")" = "$PLATFORM"
           test "$(docker image inspect --format '{{index .Config.Labels "io.hass.version"}}' "$ref")" = "$VERSION"
           test "$(docker image inspect --format '{{index .Config.Labels "io.hass.arch"}}' "$ref")" = "$HASS_ARCH"
-          docker run --rm --entrypoint sh "$ref" -ec '
-            python3 -c "import json; assert json.load(open(\"/opt/free-games-monitor/extension/manifest.json\"))[\"version\"] == \"4.4.1\""
+          docker run --rm -e EXPECTED_OVERLAY="${VERSION##*.}" --entrypoint sh "$ref" -ec '
+            python3 -c "import json,os; m=json.load(open(\"/opt/free-games-monitor/extension/manifest.json\")); assert m[\"version_name\"] == \"4.4.1\" and m[\"version\"] == m[\"version_name\"] + \".\" + os.environ[\"EXPECTED_OVERLAY\"]"
             chromium --version
             nginx -t
             test -u /usr/lib/chromium/chrome-sandbox
