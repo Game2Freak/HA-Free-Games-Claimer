@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.15 (candidate, not released)
+
+- Retain a privacy-safe local upgrade decision for the bundled extension: already current, refresh requested, already attempted, claim in progress or error. Preserve evidence of a reload request or error across the upgrade tab reopening. A request is not proof of a reload; compare with the independently reported worker revision.
+- Show the outcome and timestamp in the popup and copyable diagnostics, and expose them as optional attributes of the existing MQTT background worker sensor. Old reports and disabled monitoring remain compatible; earlier bundle outcomes are ignored. No new settings, entities, notifications, permissions, store requests or profile changes.
+- Keep upstream 4.4.1, increment bundled version to 4.4.1.15, and retain the existing one-time refresh guard. Native and live upgrade tests are required.
+
 ## 0.2.0-beta.14
 
 - Give the bundled worker a revision-specific script URL while preserving Chromium extension identity and profile. On a changed bundled version, optionally open a local upgrade-check page. It waits briefly for the current worker readiness marker, then asks Chromium to reload the existing extension once if necessary. A persistent guard prevents retry loops; no profile, cookies, credentials or claim history are removed. New configuration option defaults on.

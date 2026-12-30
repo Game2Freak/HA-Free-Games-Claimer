@@ -39,7 +39,7 @@ jobs:
       - name: Validate image contents
         run: |
           docker run --rm --entrypoint sh free-games-beta:ci -ec '
-            python3 -c "import json; m=json.load(open(\"/opt/free-games-monitor/extension/manifest.json\")); assert m[\"version\"] == \"4.4.1.14\" and m[\"version_name\"] == \"4.4.1\""
+            python3 -c "import json; m=json.load(open(\"/opt/free-games-monitor/extension/manifest.json\")); assert m[\"version\"] == \"4.4.1.15\" and m[\"version_name\"] == \"4.4.1\""
             chromium --version > /tmp/chromium-version.txt 2>&1
             cat /tmp/chromium-version.txt
             ! grep -q "unexpected operator" /tmp/chromium-version.txt
@@ -48,7 +48,7 @@ jobs:
             test -x /opt/free-games-monitor/native_host.py
             test -f /etc/chromium/native-messaging-hosts/org.hafreegames.monitor.json
             test -f /opt/free-games-monitor/extension/manifest.json
-            test -f /opt/free-games-monitor/extension/background-ha-14.js
+            test -f /opt/free-games-monitor/extension/background-ha-15.js
             test -f /opt/free-games-monitor/extension/ha-upgrade-check.html
             test -f /usr/share/doc/free-games-monitor/upstream-modified-source.tar.gz
             python3 -m py_compile /usr/local/bin/start-desktop.py

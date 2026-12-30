@@ -45,6 +45,11 @@ class DiagnosticTests(unittest.TestCase):
         for source, revision in [("background",None),("manual",True),("manual",65536),("other",14)]:
             self.assertEqual(reason(dict(report,reportSource=source,workerRevision=revision)),"invalid_worker_revision")
         self.assertEqual(reason(dict(report,workerRevision=14)),"report_fields_mismatch")
+        upgrade = {"version":"4.4.1.15","result":"refresh_requested","checkedAt":"2026-12-30T08:00:00.000Z"}
+        self.assertEqual(host.validate(dict(report, upgradeCheck=upgrade))["upgradeCheck"], upgrade)
+        for invalid in [None, dict(upgrade,version="4.4.1.65536"),dict(upgrade,result="PRIVATE"),
+                        dict(upgrade, extra="PRIVATE"),dict(upgrade,checkedAt="2026-02-30T08:00:00.000Z"),dict(upgrade,checkedAt=None)]:
+            self.assertEqual(reason(dict(report,upgradeCheck=invalid)),"invalid_upgrade_check")
         row = {"sequence":1,"store":"fab","title":"Asset","recordedAt":report["reportedAt"]}
         self.assertEqual(host.validate(dict(report, confirmedClaims=[row]))["confirmedClaims"], [row])
         self.assertEqual(host.validate(dict(report, confirmedClaims=[dict(row,title=None)]))["confirmedClaims"][0]["title"], None)

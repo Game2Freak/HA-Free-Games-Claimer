@@ -2,7 +2,7 @@
 import {useEffect, useState} from "react";
 import {browser} from "wxt/browser";
 import {KEY, KEYS, snapshot} from "./haSnapshot";
-import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, type Diagnostic} from "./haDiagnostics";
+import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, UPGRADE_KEY, upgradeOutcome, type UpgradeOutcome, type Diagnostic} from "./haDiagnostics";
 import {runReport, ACCEPTED_KEY, ALARM} from "./haBridge";
 const descriptions: Record<Diagnostic["code"], string> = {
     accepted: "Accepted by the local add-on",
@@ -26,9 +26,17 @@ const descriptions: Record<Diagnostic["code"], string> = {
     invalid_history: "Invalid library history",
     invalid_confirmed_claims: "Invalid confirmed claim details",
     invalid_worker_revision: "Invalid background revision",
+    invalid_upgrade_check: "Invalid upgrade check diagnostics",
     write_failed: "Native host could not save its report",
     unexpected_caller: "Native host rejected the caller",
     host_error: "Unexpected native host error",
+};
+const upgradeLabels: Record<UpgradeOutcome["result"], string> = {
+    already_current: "Worker already current — no refresh needed",
+    refresh_requested: "Refresh requested — check background revision for confirmation",
+    already_attempted: "Refresh already attempted",
+    claim_in_progress: "Skipped — a claim may be in progress",
+    error: "Upgrade check could not complete",
 };
 const displayTime = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : "Not recorded";
 export default function MonitorSwitch() {
@@ -36,6 +44,7 @@ export default function MonitorSwitch() {
     const [allowed,setAllowed] = useState<boolean | null>(null);
     const [alarm,setAlarm] = useState<string>("Unknown");
     const [diagnostic,setDiagnostic] = useState<Diagnostic>();
+    const [upgrade,setUpgrade] = useState<UpgradeOutcome | null>(null);
     const [background,setBackground] = useState<Diagnostic>();
     const [lastAccepted,setLastAccepted] = useState<string>();
     const [message,setMessage] = useState("");
@@ -44,8 +53,9 @@ export default function MonitorSwitch() {
     const [copyReport,setCopyReport] = useState("");
     async function refresh() {
         try {
-            const value = await browser.storage.local.get([KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY]);
+            const value = await browser.storage.local.get([KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY, UPGRADE_KEY]);
             setOn(value[KEY] === true);
+            setUpgrade(upgradeOutcome(value[UPGRADE_KEY], browser.runtime.getManifest().version));
             setDiagnostic(value[DIAGNOSTIC_KEY] as Diagnostic | undefined);
             setBackground(value[BACKGROUND_KEY] as Diagnostic | undefined);
             setLastAccepted(value[ACCEPTED_KEY] as string | undefined);
@@ -60,7 +70,7 @@ export default function MonitorSwitch() {
     useEffect(() => {
         const changed = () => { void refresh(); };
         const storageChanged = (changes: Record<string, unknown>, area: string) => {
-            if (area === "local" && [KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY].some(key => key in changes)) changed();
+            if (area === "local" && [KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY, UPGRADE_KEY].some(key => key in changes)) changed();
         };
         browser.storage.onChanged.addListener(storageChanged);
         browser.permissions.onAdded.addListener(changed);
@@ -101,7 +111,8 @@ export default function MonitorSwitch() {
                 version: browser.runtime.getManifest().version,
                 reportingEnabled: on, permissionGranted: allowed,
                 lastAttempt: diagnostic ? {at: diagnostic.attemptedAt, code: diagnostic.code} : null,
-                lastAutomaticAttempt: background ? {at: background.attemptedAt, code: background.code} : null,
+                lastAutomaticAttempt: background ? {at: background.attemptedAt, code: background.code, revision: background.overlayRevision ?? null} : null,
+                upgradeCheck: upgrade,
                 generatedAt: value.reportedAt,
                 stores: value.stores,
             }, null, 2);
@@ -127,6 +138,8 @@ export default function MonitorSwitch() {
             <p>Upstream extension: {browser.runtime.getManifest().version_name ?? browser.runtime.getManifest().version}</p>
             <p>Bundled version: {browser.runtime.getManifest().version} · Reporting revision: {OVERLAY_REVISION}</p>
             <p>Last automatic attempt: {displayTime(background?.attemptedAt)} ({background ? descriptions[background.code] ?? "Unknown result" : "not recorded"})</p>
+            <p>Upgrade check: {upgrade ? upgradeLabels[upgrade.result] : "Not recorded for this version"}</p>
+            {upgrade && <p>Upgrade checked: {displayTime(upgrade.checkedAt)}</p>}
             <p>Background revision: {background?.overlayRevision ?? "Not recorded"}</p>
             {background && background.overlayRevision !== OVERLAY_REVISION && <p>Background reporting revision differs. Reload the extension without removing it.</p>}
             <p>Last attempt: {displayTime(diagnostic?.attemptedAt)} ({diagnostic?.source ?? "not recorded"})</p>

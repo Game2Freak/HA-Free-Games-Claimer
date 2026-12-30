@@ -182,6 +182,28 @@ class ReporterTests(unittest.TestCase):
         self.assertEqual(worker_status(dict(report(), reportSource="manual", workerRevision=None))[0],"unknown")
         self.assertEqual(worker_status(dict(report(), reportSource="manual", workerRevision=10))[1]["background_revision"],10)
 
+        upgrade = {"version":f"4.4.1.{OVERLAY_REVISION}", "result":"refresh_requested","checkedAt":"2026-12-30T08:00:00.000Z"}
+        report_with_upgrade = dict(report(),workerRevision=OVERLAY_REVISION,reportSource="background",upgradeCheck=upgrade)
+        status, attrs = worker_status(report_with_upgrade,"4.4.1")
+        self.assertEqual(status,"current")
+        self.assertEqual(attrs["upgrade_result"],"refresh_requested")
+        self.assertEqual(attrs["upgrade_checked_at"],upgrade["checkedAt"])
+        self.assertIsNone(worker_status(report_with_upgrade,"4.4.0")[1]["upgrade_result"])
+        self.assertIsNone(worker_status(dict(report_with_upgrade,upgradeCheck=dict(upgrade,version="4.4.1.14")),"4.4.1")[1]["upgrade_result"])
+        self.assertIsNone(worker_status(report(),"4.4.1")[1]["upgrade_result"])
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"status.json"
+            path.write_text(json.dumps(report_with_upgrade))
+            monitor = Mock()
+            monitor.values.return_value = {"extension_version":"4.4.1"}
+            with patch("mqtt_reporter.installed_extension_version", return_value="4.4.1"), patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW),"healthy")
+                messages = {call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/worker_status_attributes"]["upgrade_result"],"refresh_requested")
+                self.assertEqual(messages["root/worker_status"],"current")
+                self.assertEqual(messages["root/confirmed_count"],"2")
+                self.assertEqual(messages["root/availability"],"online")
+
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")
         self.assertEqual(update_status("4.10.0", "4.9.0"), "current")
