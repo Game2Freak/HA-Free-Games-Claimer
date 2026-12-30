@@ -123,3 +123,7 @@ User confirmed installation. Home Assistant reports stable 0.1.4 and beta.13 ins
 ### Beta.13 background revision mismatch
 
 User supplied a screenshot showing bundled version 4.4.1.13, popup reporting revision 13, but last automatic attempt at 18:24:17 GMT was accepted with background revision 10. This confirms a background reporting revision mismatch, explaining the missing confirmation field; the underlying Chromium persistence/update cause is still not proven. Manual reload of the existing extension (without removal or clearing its profile) requested; subsequent automatic report and history status must be verified. Future beta work should investigate safe stale-worker detection/recovery without touching authentication/profile data.
+
+### Beta.13 worker recovery observation
+
+User confirmed manual reload without removal. Home Assistant then reported history `ready`, heartbeat and reporting healthy, all six logins signed in, original counter 7, history total 0 as expected without observed new claims. The last report advanced from 18:26:42 to 18:27:43 GMT, with status remaining ready. This validates resumed confirmation-field reporting after reload; the exact background revision after reload was not independently read, and automatic upgrade recovery, genuine claim detail/notification and history persistence on device remain pending. Next check reported 31 December 06:26:42 GMT. Prior background mismatch supports prioritising safe upgrade recovery in Beta.14.
