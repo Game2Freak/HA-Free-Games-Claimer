@@ -48,7 +48,27 @@ def validate(value):
         expected.extend(["workerRevision", "reportSource"])
     if isinstance(value, dict) and "upgradeCheck" in value:
         expected.append("upgradeCheck")
+    if isinstance(value, dict) and "runActivity" in value:
+        expected.append("runActivity")
     fields(value, expected)
+    if "runActivity" in value:
+        activity = value["runActivity"]
+        fields(activity, ["state", "activeStores", "observedStores", "batch"], "invalid_run_activity")
+        if activity["state"] not in ("running", "idle", "uncertain"):
+            raise ReportValidationError("invalid_run_activity")
+        for key in ("activeStores", "observedStores"):
+            rows = activity[key]
+            if (not isinstance(rows, list) or len(rows) > len(STORES)
+                    or any(not isinstance(row, str) or row not in STORES for row in rows)
+                    or len(set(rows)) != len(rows) or (activity["state"] != "running" and rows)):
+                raise ReportValidationError("invalid_run_activity")
+        batch = activity["batch"]
+        if batch is not None:
+            fields(batch, ["store", "current", "total"], "invalid_run_activity")
+            if (activity["state"] != "running" or batch["store"] not in activity["activeStores"]
+                    or type(batch["current"]) is not int or type(batch["total"]) is not int
+                    or not 1 <= batch["current"] <= batch["total"] <= 100000 or batch["total"] < 2):
+                raise ReportValidationError("invalid_run_activity")
     if "upgradeCheck" in value:
         check = value["upgradeCheck"]
         fields(check, ["version", "result", "checkedAt"], "invalid_upgrade_check")

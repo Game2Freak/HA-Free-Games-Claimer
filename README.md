@@ -21,6 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
+- Beta.16 candidate: observational claim-run activity, active store processing and batch position (not released).
 - Beta.15: privacy-safe recorded upgrade check outcome and time in the extension and existing MQTT worker sensor.
 - Beta.14: revision-aware background refresh on bundled extension upgrades, explicit worker status and optional attention notification.
 - Beta.13: persistent observed confirmation history, monthly and per-store recorded totals.
