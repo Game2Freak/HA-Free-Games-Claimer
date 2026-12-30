@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 blueprint:
   name: Free Games Browser - iPhone alerts
-  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Beta.12 adds confirmed titles and stores when available.
+  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds optional scheduled-run start and summary alerts.
   domain: automation
   input:
     phone:
@@ -33,6 +33,10 @@ blueprint:
               value: addon_update
             - label: Check completed
               value: checked
+            - label: Scheduled check started
+              value: run_started
+            - label: Scheduled check finished (summary)
+              value: run_finished
             - label: Extension background needs attention
               value: worker_attention
           mode: dropdown
@@ -119,6 +123,14 @@ trigger:
     entity_id: sensor.free_games_beta_last_check
     to: null
     id: checked
+  - platform: state
+    entity_id: sensor.free_games_beta_scheduled_run_started
+    to: null
+    id: run_started
+  - platform: state
+    entity_id: sensor.free_games_beta_scheduled_run_finished
+    to: null
+    id: run_finished
 condition:
   - condition: template
     value_template: >-
@@ -129,6 +141,12 @@ condition:
         {{ trigger.from_state is not none and trigger.to_state is not none
            and (trigger.from_state.state | int(-1)) >= 0
            and (trigger.to_state.state | int(-1)) > (trigger.from_state.state | int(-1)) }}
+      {% elif category in ['run_started', 'run_finished'] %}
+        {% set before = trigger.from_state.state if trigger.from_state is not none else 'unknown' %}
+        {% set after = as_timestamp(trigger.to_state.state, none) if trigger.to_state is not none else none %}
+        {% set previous = as_timestamp(before, none) %}
+        {{ after is not none and -15 <= as_timestamp(now()) - after <= 195
+           and (before == 'not_recorded' or (previous is not none and after > previous)) }}
       {% elif category == 'checked' %}
         {{ trigger.from_state is not none and trigger.to_state is not none
            and as_timestamp(trigger.from_state.state, none) is not none
@@ -162,6 +180,35 @@ action:
           {{ delta }} new confirmed game/asset claim(s). Total: {{ after }}.
           {%- if ns.lines %}{{ '\n' ~ (ns.lines | join('\n')) }}{% endif -%}
           {%- if ns.lines and delta > ns.lines | length %}{{ '\n' ~ (delta - (ns.lines | length)) ~ ' additional claim(s), details unavailable or omitted.' }}{% endif -%}
+        {% elif category == 'run_started' %}
+          A scheduled free games check has started.
+        {% elif category == 'run_finished' %}
+          {%- set a = trigger.to_state.attributes -%}
+          {%- set matched = a.get('ended_at') == trigger.to_state.state -%}
+          {%- set labels = {'epic':'Epic Games','steam':'Steam','gog':'GOG','indiegala':'IndieGala','prime':'Prime Gaming','fab':'Fab'} -%}
+          {%- set results = {'ok':'Check OK','signed_out':'Sign-in needed','network':'Network issue','changed':'Unexpected store response','captcha':'Verification needed','action':'User action needed','unfinished':'Unfinished','not_free':'Not free'} -%}
+          Scheduled check {{ 'ended with an error' if matched and a.get('status') == 'ended_with_error' else 'finished' if matched else 'ended' }}.
+          {%- if matched -%}
+            {%- set store_rows = a.get('stores', []) -%}
+            {%- if store_rows is iterable and store_rows is not string and store_rows is not mapping -%}
+              {%- for row in store_rows[:6] if row is mapping and row.get('store') in labels and row.get('result') in results -%}
+                {{ '\n' ~ labels[row.store] ~ ': ' ~ results[row.result] }}
+              {%- endfor -%}
+            {%- endif -%}
+            {%- set count = a.get('observed_claims') | int(-1) -%}
+            {%- if count >= 0 -%}
+              {{ '\n' ~ count ~ ' confirmed game/asset detail(s) observed during the check window.' }}
+              {%- set rows = a.get('claims', []) -%}
+              {%- if rows is iterable and rows is not string and rows is not mapping -%}
+                {%- for row in rows[:10] if row is mapping and row.get('store') in labels -%}
+                  {{ '\n' ~ labels[row.store] ~ ' — ' ~ (row.get('title') or 'Title unavailable') }}
+                {%- endfor -%}
+              {%- endif -%}
+            {%- endif -%}
+            {{ '\nLater confirmations may arrive separately.' }}
+          {%- else -%}
+            {{ '\nDetails unavailable; check the existing claim and store sensors.' }}
+          {%- endif -%}
         {% elif category == 'login' %}
           A store needs you to sign in again: {{ trigger.to_state.name | replace('Free Games Beta ', '') | replace(' login', '') }}.
         {% elif category == 'check_error' %}

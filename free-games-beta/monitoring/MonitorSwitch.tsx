@@ -28,6 +28,7 @@ const descriptions: Record<Diagnostic["code"], string> = {
     invalid_worker_revision: "Invalid background revision",
     invalid_upgrade_check: "Invalid upgrade check diagnostics",
     invalid_run_activity: "Invalid run activity diagnostics",
+    invalid_run_events: "Invalid scheduled run diagnostics",
     write_failed: "Native host could not save its report",
     unexpected_caller: "Native host rejected the caller",
     host_error: "Unexpected native host error",

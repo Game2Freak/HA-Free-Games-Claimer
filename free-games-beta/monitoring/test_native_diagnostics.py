@@ -54,6 +54,14 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(host.validate(dict(report,runActivity=activity))["runActivity"],activity)
         for invalid in [None,dict(activity,state="PRIVATE"),dict(activity,activeStores=["epic","epic"]),dict(activity,observedStores=["PRIVATE"]),dict(activity,state="idle"),dict(activity,batch=dict(activity["batch"],current=True)),dict(activity,batch=dict(activity["batch"],store="gog")),dict(activity,batch=dict(activity["batch"],total=100001)),dict(activity,extra="PRIVATE")]:
             self.assertEqual(reason(dict(report,runActivity=invalid)),"invalid_run_activity")
+        start="2026-12-30T08:00:00.000Z"
+        end="2026-12-30T08:01:00.000Z"
+        finish={"startedAt":start,"endedAt":end,"status":"finished","observedClaims":1,"stores":[{"store":"epic","result":"ok"}],"claims":[{"store":"fab","title":"Asset"}]}
+        events={"lastStart":start,"lastFinish":finish}
+        self.assertEqual(host.validate(dict(report,runEvents=events))["runEvents"],events)
+        self.assertEqual(host.validate(dict(report,runEvents={"lastStart":None,"lastFinish":None}))["runEvents"]["lastStart"],None)
+        for invalid in [None,dict(events,lastStart=None),dict(events,lastStart="PRIVATE"),dict(events,lastFinish=dict(finish,endedAt="2026-12-30T07:59:00.000Z")),dict(events,lastFinish=dict(finish,observedClaims=True)),dict(events,lastFinish=dict(finish,stores=[{"store":"epic","result":"PRIVATE"}])),dict(events,lastFinish=dict(finish,claims=[{"store":"fab","title":"x"*201}]))]:
+            self.assertEqual(reason(dict(report,runEvents=invalid)),"invalid_run_events")
         row = {"sequence":1,"store":"fab","title":"Asset","recordedAt":report["reportedAt"]}
         self.assertEqual(host.validate(dict(report, confirmedClaims=[row]))["confirmedClaims"], [row])
         self.assertEqual(host.validate(dict(report, confirmedClaims=[dict(row,title=None)]))["confirmedClaims"][0]["title"], None)

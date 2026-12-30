@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {snapshot, KEYS, CONFIRMED_KEY, appendConfirmation, runActivity} from './snapshot.ts';
+import {snapshot, KEYS, CONFIRMED_KEY, appendConfirmation, runActivity, RUN_EVENTS_KEY, createRunRecorder, readRunEvents} from './snapshot.ts';
 const stamp='2026-12-20T12:00:00.000Z';
 const value=snapshot({counter:4,lastCheckAt:stamp,steamLoggedIn:false,epicLoggedIn:true,
     steamHealth:{lastOkAt: stamp,lastError:{at:'2026-12-20T13:00:00Z',detail:'PRIVATE'}},
@@ -75,4 +75,57 @@ for (const progress of [{current:0,total:5},{current:3,total:2},{current:1,total
 }
 assert.equal(runActivity({claimProgress:{current:1,total:2}},{...live,batchStore:"GOG"}).batch,null);
 
-console.log(JSON.stringify({...value, reportSource: "background", workerRevision:16, runActivity:activity, stores:{...value.stores,fab:fab.stores.fab}, libraryHistory:[...value.libraryHistory,...fab.libraryHistory], confirmedClaims:[{sequence:4,store:"epic",title:"Example confirmed game",recordedAt:stamp}]}));
+
+let stored = {[CONFIRMED_KEY]:[
+    {sequence:1,store:"epic",title:"Earlier",recordedAt:"2026-12-20T11:59:00.000Z"},
+    {sequence:2,store:"fab",title:"Asset",recordedAt:"2026-12-20T12:00:01.000Z",url:"PRIVATE"},
+    {sequence:2,store:"fab",title:"Asset",recordedAt:"2026-12-20T12:00:01.000Z"},
+    {sequence:3,store:"steam",title:"Later",recordedAt:"2026-12-20T12:00:20.000Z"}]};
+let now=stamp, writes=0, enabled=true;
+const rec=createRunRecorder({enabled:async()=>enabled,read:async()=>stored,write:async events=>{stored[RUN_EVENTS_KEY]=events;writes++},changed:()=>{},now:()=>now});
+const end=rec("scheduled");
+now="2026-12-20T12:00:10.000Z";
+end(true,[{platform:"Epic Games",outcome:"OK"},{platform:"Fab",outcome:"signed out"},{platform:"Steam",outcome:"PRIVATE"}]);
+end(true,[]);
+await new Promise(resolve=>setImmediate(resolve));
+const events=readRunEvents(stored[RUN_EVENTS_KEY]);
+assert.equal(writes,2);
+assert.equal(events.lastStart,stamp);
+assert.equal(events.lastFinish.endedAt,now);
+assert.equal(events.lastFinish.status,"finished");
+assert.equal(events.lastFinish.observedClaims,1);
+assert.deepEqual(events.lastFinish.claims,[{store:"fab",title:"Asset"}]);
+assert.deepEqual(events.lastFinish.stores,[{store:"epic",result:"ok"},{store:"fab",result:"signed_out"}]);
+assert.ok(!JSON.stringify(events).includes("PRIVATE"));
+rec("Claim now")(true,[]);
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(writes,2);
+now="2026-12-20T12:01:00.000Z";
+const errEnd=rec("scheduled");
+now="2026-12-20T12:01:01.000Z";
+errEnd(false,[]);
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(readRunEvents(stored[RUN_EVENTS_KEY]).lastFinish.status,"ended_with_error");
+assert.equal(writes,4);
+enabled=false;
+now="2026-12-20T12:02:00.000Z";
+rec("scheduled")(true,[]);
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(writes,4);
+assert.deepEqual(readRunEvents({lastStart:"bad",lastFinish:{}}),{lastStart:null,lastFinish:null});
+
+// Interrupted runs have a start but never manufacture a finish.
+enabled=true;
+now="2026-12-20T12:03:00.000Z";
+rec("scheduled");
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(readRunEvents(stored[RUN_EVENTS_KEY]).lastStart,now);
+assert.equal(readRunEvents(stored[RUN_EVENTS_KEY]).lastFinish.endedAt,"2026-12-20T12:01:01.000Z");
+const prior=readRunEvents(stored[RUN_EVENTS_KEY]);
+let failedWrites=0;
+const failed=createRunRecorder({enabled:async()=>true,read:async()=>stored,write:async()=>{failedWrites++;throw Error("PRIVATE")},changed:()=>{},now:()=> "2026-12-20T12:04:00.000Z"});
+failed("scheduled")(true,[]);
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(failedWrites,1);
+assert.deepEqual(readRunEvents(stored[RUN_EVENTS_KEY]),prior);
+console.log(JSON.stringify({...value, reportSource: "background", workerRevision:17, runActivity:activity, runEvents:events, stores:{...value.stores,fab:fab.stores.fab}, libraryHistory:[...value.libraryHistory,...fab.libraryHistory], confirmedClaims:[{sequence:4,store:"epic",title:"Example confirmed game",recordedAt:stamp}]}));

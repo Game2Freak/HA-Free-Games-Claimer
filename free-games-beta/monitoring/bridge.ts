@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {browser} from "wxt/browser";
-import {KEY, KEYS, snapshot, runActivity} from "./haSnapshot";
+import {KEY, KEYS, snapshot, runActivity, RUN_EVENTS_KEY, CONFIRMED_KEY, readRunEvents, createRunRecorder} from "./haSnapshot";
 import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, UPGRADE_KEY, upgradeOutcome, diagnose, type Diagnostic, type Source} from "./haDiagnostics";
 import {ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM} from "@/entrypoints/utils/scheduling.ts";
 const HOST = "org.hafreegames.monitor";
@@ -33,6 +33,19 @@ export function observeStore(platform: string): () => void {
 }
 const preference = async () => (await browser.storage.local.get(KEY))[KEY] === true;
 const permission = () => browser.permissions.contains({permissions: ["nativeMessaging"]});
+const recordScheduledRun = createRunRecorder({
+    enabled: preference,
+    read: ()=>browser.storage.local.get([RUN_EVENTS_KEY,CONFIRMED_KEY]),
+    write: events=>browser.storage.local.set({[RUN_EVENTS_KEY]:events}),
+    changed: requestReport,
+    now: ()=>new Date().toISOString(),
+});
+export function observeScheduledRun(trigger: string): (completed:boolean, results:unknown)=>void {
+    try {
+        const finish = recordScheduledRun(trigger);
+        return (completed, results) => { try { finish(completed,results); } catch { /* never change run outcome */ } };
+    } catch { return ()=>{}; }
+}
 export async function runReport(source: Source): Promise<Diagnostic> {
     let scheduleAvailable = true;
     const result = await diagnose({
@@ -58,7 +71,7 @@ export async function runReport(source: Source): Promise<Diagnostic> {
                 if (source === "background" && readLive) activity = runActivity(stored, {...readLive(), active: [...active.keys()]});
             } catch { /* retain normal report if live diagnostics are unavailable */ }
             return {...snapshot(stored, new Date().toISOString(), next === undefined ? null : new Date(next).toISOString()),
-                reportSource: source, workerRevision: revision, ...(upgrade ? {upgradeCheck: upgrade} : {}), ...(activity ? {runActivity: activity} : {})};
+                reportSource: source, workerRevision: revision, ...(upgrade ? {upgradeCheck: upgrade} : {}), ...(activity ? {runActivity: activity} : {}), runEvents: readRunEvents(stored[RUN_EVENTS_KEY])};
         },
         send: payload => browser.runtime.sendNativeMessage(HOST, payload),
     }, source);

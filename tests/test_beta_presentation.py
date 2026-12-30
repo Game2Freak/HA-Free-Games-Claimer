@@ -41,3 +41,15 @@ class BetaPresentationTests(unittest.TestCase):
             expected = {f"sensor.free_games_beta_{store}_{suffix}"
                         for store in ("epic", "steam", "gog", "indiegala", "prime", "fab")}
             self.assertEqual(set(trigger["entity_id"]), expected)
+
+    def test_new_run_categories_preserve_existing_alerts(self):
+        class BlueprintLoader(yaml.SafeLoader):
+            pass
+        BlueprintLoader.add_constructor("!input",lambda loader,node:loader.construct_scalar(node))
+        blueprint=yaml.load((ROOT/"home-assistant/free_games_notifications.yaml").read_text(),Loader=BlueprintLoader)
+        options=blueprint["blueprint"]["input"]["category"]["selector"]["select"]["options"]
+        self.assertEqual({o["value"] for o in options},{"claims","login","check_error","claim_error","offline","recovered","update","addon_update","checked","worker_attention","run_started","run_finished"})
+        for category,entity in [("run_started","scheduled_run_started"),("run_finished","scheduled_run_finished")]:
+            trigger=next(t for t in blueprint["trigger"] if t["id"]==category)
+            self.assertEqual(trigger["entity_id"],f"sensor.free_games_beta_{entity}")
+            self.assertIn("to",trigger)

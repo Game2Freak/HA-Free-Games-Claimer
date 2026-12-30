@@ -33,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 33)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 33)
+        self.assertEqual(len(configs), 35)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 35)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -225,6 +225,29 @@ class ReporterTests(unittest.TestCase):
                     self.assertEqual(messages["root/run_activity_attributes"]["batch_current"],2 if expected=="running" else None)
                     self.assertEqual(messages["root/confirmed_count"],"2")
                     self.assertEqual(messages["root/availability"],"online")
+
+    def test_run_events_published(self):
+        from prepare import OVERLAY_REVISION
+        start="2026-12-30T08:00:00.000Z"
+        end="2026-12-30T08:01:00.000Z"
+        finish={"startedAt":start,"endedAt":end,"status":"finished","observedClaims":1,"stores":[{"store":"epic","result":"ok"}],"claims":[{"store":"fab","title":"Asset"}]}
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"status.json"
+            monitor=Mock()
+            monitor.values.return_value={"extension_version":"4.4.1"}
+            for events, expected in [(None,"unknown"),({"lastStart":None,"lastFinish":None},"not_recorded"),({"lastStart":start,"lastFinish":finish},start)]:
+                payload=dict(report(),reportSource="background",workerRevision=OVERLAY_REVISION)
+                if events is not None: payload["runEvents"]=events
+                path.write_text(json.dumps(payload))
+                with patch("mqtt_reporter.publish") as send:
+                    self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW),"healthy")
+                    messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                    self.assertEqual(messages["root/scheduled_run_started"],expected)
+                    self.assertEqual(messages["root/scheduled_run_finished"],end if expected==start else expected)
+                    self.assertEqual(messages["root/scheduled_run_finished_attributes"]["observed_claims"],1 if expected==start else None)
+                    self.assertEqual(messages["root/confirmed_count"],"2")
+                    topics=[call.args[1] for call in send.call_args_list]
+                    self.assertLess(topics.index("root/scheduled_run_finished_attributes"),topics.index("root/scheduled_run_finished"))
 
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")

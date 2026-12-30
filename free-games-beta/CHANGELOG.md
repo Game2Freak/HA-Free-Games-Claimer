@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.17 (candidate, not released)
+
+- Observe existing scheduled background run entry and exit; store bounded opt-in start and finish records, including last observed result per store and confirmation-only details recorded in the run time window. A stopped worker has no invented finish. No scheduling, claim, authentication or store requests changed.
+- Expose two durable MQTT sensors for scheduled-run start and finish. Add independently enabled blueprint categories for start and finish summary. Reject unchanged, old, or unavailable-to-known alert transitions to reduce duplicate/replayed alerts; missed offline events are not replayed. Summary is not a guarantee all claim tabs ended. Confirmed claims after the check are still covered by the existing claim alert.
+- Keep all existing entities, categories, configuration and upstream 4.4.1; bundled version 4.4.1.17. Re-import updated blueprint only to use new categories; no existing automation deletion.
+
 ## 0.2.0-beta.16
 
 - Add a read-only MQTT claim-run activity sensor with running, idle, uncertain and unknown states. Observe the live upstream worker flag, concurrent store processing and the existing multi-tab batch counter; do not infer confirmed claims from progress. A stale stored claim flag does not prove a run is active.
