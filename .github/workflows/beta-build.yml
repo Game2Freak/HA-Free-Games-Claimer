@@ -27,6 +27,8 @@ jobs:
       - name: Validate synthetic report
         run: |
           node free-games-beta/test_status_labels.mjs
+          node free-games-beta/monitoring/test_diagnostics.mjs
+          python3 -m unittest discover -s free-games-beta/monitoring -p test_native_diagnostics.py -v
           node free-games-beta/monitoring/test_snapshot.mjs > report.json
           PYTHONPATH=free-games-beta/monitoring python3 -c 'import json; from native_host import validate; validate(json.load(open("report.json")))'
       - name: Test desktop startup and shutdown
@@ -56,3 +58,4 @@ jobs:
           docker run --rm --init --user 1000:1000 -e HOME=/tmp --entrypoint /usr/bin/timeout \
             -v "$PWD/free-games-beta/test_vnc_runtime.py:/tmp/test_vnc_runtime.py:ro" \
             free-games-beta:ci --kill-after=5s 75s python3 -u /tmp/test_vnc_runtime.py
+

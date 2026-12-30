@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.9 (candidate; not published)
+
+- Add reporting diagnostics directly in the extension popup: preference, native permission, last attempt/result, last accepted snapshot and monitoring alarm. A manual test sends only the existing allowlisted snapshot; no game/store request is triggered.
+- Distinguish native framing, schema rejection, write and acknowledgement failures; report only fixed diagnostic codes and timestamps. Retry when permission changes and allow a snapshot even if upstream schedule lookup fails.
+- Add transition-only add-on and MQTT feed logs for missing, invalid, stale, and fresh reports. Add synthetic diagnostic regression tests.
+- Keep upstream 4.4.1, extension ID, authentication, profile, MQTT IDs, existing configuration options and stable unchanged. The beta.8 feed interruption is not yet definitively diagnosed.
+
 ## 0.2.0-beta.8
 
 - Correct the known Debian Chromium shared-memory probe when present; keep the distribution launcher and sandbox.
@@ -52,4 +59,5 @@
 - Separate beta profile and administrative Ingress dashboard.
 - Pinned upstream extension with optional local reporting.
 - Live native messaging and Home Assistant installation require testing.
+
 

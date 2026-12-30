@@ -8,6 +8,7 @@ import signal
 import subprocess
 import time
 from pathlib import Path
+from datetime import datetime, timezone
 
 UID = GID = 1000
 HOME = Path("/data/home")
@@ -29,6 +30,7 @@ sys.path.insert(0, "/opt/free-games-monitor")
 from native_host import validate
 children = []
 stopping = False
+monitor_state = None
 
 def log(message):
     print(message, flush=True)
@@ -71,6 +73,12 @@ def publish_status():
     temp.chmod(0o644)
     temp.replace(STATUS)
 
+def monitor_log(state):
+    global monitor_state
+    if state != monitor_state:
+        log("HA monitoring report: " + state)
+        monitor_state = state
+
 def publish_monitor():
     # Read as the browser user; do not follow profile-controlled paths as root.
     # Bound the read before parsing. Publish only validated, allowlisted fields.
@@ -78,16 +86,29 @@ def publish_monitor():
         result = subprocess.run(unprivileged(["python3", "-c",
             "from pathlib import Path; import sys; p=Path.home()/'.local/share/ha-free-games-monitor/status.json'; sys.stdout.buffer.write(p.open('rb').read(262145))"]),
             env=browser_env(), capture_output=True, timeout=2, check=True)
+    except (OSError, subprocess.SubprocessError):
+        REPORT.unlink(missing_ok=True)
+        monitor_log("waiting for readable native snapshot (check extension diagnostics)")
+        return
+    try:
         if len(result.stdout) > 262144:
             raise ValueError("Report exceeds limit")
         report = validate(json.loads(result.stdout))
-    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(report["reportedAt"].replace("Z", "+00:00"))).total_seconds()
+    except (ValueError, TypeError, OverflowError):
         REPORT.unlink(missing_ok=True)
+        monitor_log("native snapshot rejected by add-on validation")
         return
-    temp = REPORT.with_suffix(".tmp")
-    temp.write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
-    temp.chmod(0o644)
-    temp.replace(REPORT)
+    try:
+        temp = REPORT.with_suffix(".tmp")
+        temp.write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
+        temp.chmod(0o644)
+        temp.replace(REPORT)
+    except OSError:
+        REPORT.unlink(missing_ok=True)
+        monitor_log("could not publish validated snapshot")
+        return
+    monitor_log("fresh snapshot available" if -15 <= age <= 180 else "snapshot stale or clock outside tolerance")
 
 def wait_display():
     for _ in range(100):
@@ -260,5 +281,6 @@ if __name__ == "__main__":
         cleanup()
         VNC_PASSWORD.unlink(missing_ok=True)
     raise SystemExit(status)
+
 
 

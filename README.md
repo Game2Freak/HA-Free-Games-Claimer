@@ -21,6 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
+- Beta.9 candidate: in-extension reporting test and privacy-safe diagnostic results; clearer add-on/MQTT monitoring logs (not yet published).
 - Beta: optional MQTT discovery, extension-versus-upstream version information and update alerts; prebuilt container images for ARM64 and AMD64.
 - Beta: nine independently configurable Companion app notification categories through a Home Assistant blueprint.
 - Beta.7: descriptive Configuration labels and clearer Ingress store status wording. Existing options and sensor IDs are preserved.
@@ -37,3 +38,4 @@ Run `python3 -m unittest discover -s tests -v` (PyYAML required). GitHub Actions
 The wrapper and independent reporting overlay use GPL-3.0-only. Upstream extension copyright and GPL-3.0 licensing remain with [spin311](https://github.com/spin311) and [contributors](https://github.com/spin311/epic-free-games-claim/graphs/contributors). The beta includes the exact modified source, revision and upstream license in the image; its build recipe and reporting overlay are maintained here. The original developer deserves credit for store integrations, scheduling and claiming. This project is unofficial and unaffiliated with the stores, upstream or Home Assistant.
 
 [Support upstream](https://github.com/sponsors/spin311) or star the original repository. See [LICENSE](LICENSE).
+
