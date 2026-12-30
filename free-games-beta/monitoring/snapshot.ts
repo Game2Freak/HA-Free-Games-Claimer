@@ -10,7 +10,9 @@ const stores = {
     fab: ["Fab", "fab"],
 } as const;
 export const KEY = "haMonitorEnabled";
-export const KEYS = [KEY, "counter", "lastCheckAt", "claimHistory",
+export const CONFIRMED_KEY = "haConfirmedClaimsV1";
+const CONFIRMED_LIMIT = 50;
+export const KEYS = [KEY, CONFIRMED_KEY, "counter", "lastCheckAt", "claimHistory",
     ...Object.values(stores).flatMap(([, p]) => [p+"LoggedIn",p+"Health",p+"ClaimHealth",p+"Check"])];
 function obj(value: unknown): Record<string, unknown> {
     return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -41,6 +43,26 @@ function confirmedCount(stored: unknown): number | null {
     }
     return total;
 }
+// Only the background confirmation path writes this list. Never seed it from library history.
+type Confirmation = { sequence: number; store: string; title: string | null; recordedAt: string };
+function confirmationRows(value: unknown): Confirmation[] {
+    return (Array.isArray(value) ? value : []).flatMap((entry: unknown) => {
+        const row = obj(entry), at = date(row.recordedAt);
+        if (!at || typeof row.sequence !== "number" || !Number.isSafeInteger(row.sequence) || row.sequence < 1
+            || typeof row.store !== "string" || !Object.hasOwn(stores, row.store)) return [];
+        const title = typeof row.title === "string" ? row.title.trim().slice(0, 200) || null : null;
+        return [{sequence: row.sequence, store: row.store, title, recordedAt: at}];
+    }).slice(0, CONFIRMED_LIMIT);
+}
+export function appendConfirmation(stored: unknown, sequence: unknown, platform: string, title: unknown, at: string): Confirmation[] {
+    const store = Object.entries(stores).find(([, [name]]) => name === platform)?.[0];
+    const old = confirmationRows(stored);
+    const entry = confirmationRows([{sequence, store, title, recordedAt: at}])[0];
+    if (!entry) return old;
+    // A reused sequence after reset can be ambiguous; preserve different times for the
+    // publisher to reject rather than silently replace a possible earlier confirmation.
+    return [entry, ...old].slice(0, CONFIRMED_LIMIT);
+}
 export function snapshot(stored: Record<string, unknown>, now: string, nextCheckAt: string | null) {
     const history = Array.isArray(stored.claimHistory) ? stored.claimHistory : [];
     const rows = history.flatMap((entry: unknown) => {
@@ -54,6 +76,7 @@ export function snapshot(stored: Record<string, unknown>, now: string, nextCheck
         confirmedCount: confirmedCount(stored.counter),
         // Upstream history includes previously owned games; it is not a list of newly confirmed claims.
         libraryHistory: rows,
+        confirmedClaims: confirmationRows(stored[CONFIRMED_KEY]),
         stores: Object.fromEntries(Object.entries(stores).map(([id, [, p]]) => {
             const login = stored[p+"LoggedIn"], enabled = stored[p+"Check"];
             return [id, {enabled: typeof enabled === "boolean" ? enabled : id === "steam" || id === "epic",

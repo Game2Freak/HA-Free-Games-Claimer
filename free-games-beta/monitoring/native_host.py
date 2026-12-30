@@ -39,7 +39,11 @@ def stamp(value, optional=True):
     if parsed.tzinfo is None: raise ReportValidationError("invalid_timestamp")
 
 def validate(value):
-    fields(value, ["schema","reportedAt","lastCheckAt","nextCheckAt","confirmedCount","libraryHistory","stores"])
+    expected = ["schema","reportedAt","lastCheckAt","nextCheckAt","confirmedCount","libraryHistory","stores"]
+    # A beta.11 worker/report remains safe to consume, with no title metadata.
+    if isinstance(value, dict) and "confirmedClaims" in value:
+        expected.append("confirmedClaims")
+    fields(value, expected)
     if type(value["schema"]) is not int or value["schema"] != 1: raise ReportValidationError("unsupported_schema")
     stamp(value["reportedAt"],False)
     for key in ("lastCheckAt","nextCheckAt"): stamp(value[key])
@@ -61,6 +65,16 @@ def validate(value):
         fields(row,["store","title","recordedAt"], "invalid_history")
         if row["store"] not in STORES or not isinstance(row["title"],str) or not 1 <= len(row["title"]) <= 200: raise ReportValidationError("invalid_history")
         stamp(row["recordedAt"],False)
+    confirmed = value.get("confirmedClaims", [])
+    if not isinstance(confirmed, list) or len(confirmed) > 50:
+        raise ReportValidationError("invalid_confirmed_claims")
+    for row in confirmed:
+        fields(row, ["sequence", "store", "title", "recordedAt"], "invalid_confirmed_claims")
+        if (type(row["sequence"]) is not int or not 1 <= row["sequence"] <= 9007199254740991
+                or row["store"] not in STORES
+                or (row["title"] is not None and (not isinstance(row["title"], str) or not 1 <= len(row["title"]) <= 200))):
+            raise ReportValidationError("invalid_confirmed_claims")
+        stamp(row["recordedAt"], False)
     return value
 
 def write_report(data, directory):

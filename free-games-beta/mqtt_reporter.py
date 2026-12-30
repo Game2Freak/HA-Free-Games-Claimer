@@ -170,6 +170,8 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
+        if key == "confirmed_count" or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+            payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
 
@@ -235,7 +237,40 @@ def publish(client, topic, payload, retain=False):
         raise ConnectionError("MQTT publish timed out")
 
 
-def publish_cycle(client, root, release_monitor, path=REPORT, now=None):
+class ClaimBatch:
+    """Join new counts to confirmed-path metadata only in a continuous fresh feed.
+    No backfill after recovery/restart and no guessing from library history.
+    """
+    def __init__(self):
+        self.previous = None
+
+    def update(self, report):
+        empty = {"from_count": None, "to_count": None, "reported_at": None, "claims": []}
+        if report is None or report["confirmedCount"] is None:
+            self.previous = None
+            return empty
+        count = report["confirmedCount"]
+        stamp = datetime.fromisoformat(report["reportedAt"].replace("Z", "+00:00"))
+        old = self.previous
+        self.previous = (count, stamp)
+        if old is None or count <= old[0] or stamp <= old[1]:
+            return empty
+        # A confirmation may race the snapshot after the count write. In that
+        # case no title is emitted; the existing count alert remains authoritative.
+        matches = {}
+        for row in report.get("confirmedClaims", []):
+            at = datetime.fromisoformat(row["recordedAt"].replace("Z", "+00:00"))
+            seq = row["sequence"]
+            if old[0] < seq <= count and old[1] < at <= stamp:
+                matches.setdefault(seq, []).append(row)
+        # Never label an ambiguous sequence after a reset or duplicate entry.
+        claims = [{"store": rows[0]["store"], "title": rows[0]["title"]}
+                  for _, rows in sorted(matches.items()) if len(rows) == 1]
+        return {"from_count": old[0], "to_count": count,
+                "reported_at": report["reportedAt"], "claims": claims[:10]}
+
+
+def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None):
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
     # Never recover or publish store data from a rejected snapshot.
@@ -244,8 +279,19 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None):
     publish(client, f"{root}/reporting_status", status)
     publish(client, f"{root}/reporting_status_attributes", {
         "last_reported_at": stamp, "freshness_limit_seconds": FRESH_SECONDS})
+    batch = claim_batch.update(report) if claim_batch is not None else ClaimBatch().update(report)
     if report is not None:
         values, attrs = states(report)
+        # Publish matching attributes before their state; notification checks
+        # both ends of the count transition and falls back if attributes lag.
+        publish(client, f"{root}/confirmed_count_attributes", batch)
+        for store in STORES:
+            for stage in ("check", "claim"):
+                row = report["stores"][store][stage]
+                enabled = report["stores"][store]["enabled"]
+                publish(client, f"{root}/{store}_{stage}_attributes", {
+                    "last_success_at": row["lastOkAt"] if enabled else None,
+                    "last_error_at": row["lastErrorAt"] if enabled else None})
         for key, value in values.items():
             publish(client, f"{root}/{key}", "None" if value is None else str(value))
         publish(client, f"{root}/recent_games_attributes", attrs)
@@ -277,12 +323,13 @@ def run_session(node, release_monitor=None):
         print("MQTT reporting connected", flush=True)
         next_discovery = 0
         last_feed_state = None
+        claim_batch = ClaimBatch()
         while not STOP and client.is_connected():
             if time.monotonic() >= next_discovery:
                 for topic, payload in discovery(node):
                     publish(client, topic, payload, retain=True)
                 next_discovery = time.monotonic() + 120
-            status = publish_cycle(client, root, release_monitor)
+            status = publish_cycle(client, root, release_monitor, claim_batch=claim_batch)
             if status != last_feed_state:
                 print("MQTT monitoring feed: " + ("online (fresh snapshot published)" if status == "healthy" else "offline (" + status + ")"), flush=True)
                 last_feed_state = status

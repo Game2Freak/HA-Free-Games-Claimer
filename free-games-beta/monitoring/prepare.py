@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 # Increase for every released bundled overlay, even if upstream is unchanged.
-OVERLAY_REVISION = 11
+OVERLAY_REVISION = 12
 PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6rsB5qKWQZt3kfO/YtZLee/8vCbpzKzRfIlAwBPuiUMCqUmyTcC7LnSPvN0qIXdPgAcMAi9WfFfRR0pa/Tcm7naiRxK4lJrYR4/fnmvweaL7oNcBGjByqTlXGExRip/nWhz7AekQv2RdpQTfoeq7xLE3QoFXqZeL468qzQFfjL4fQ1caia8wMcNdb+DvvwvdebWpTLoYcP3wz1oFiz2AvXP/BFUrAjn70skb0vmzf+X1i+GO+p/vtn19ffrq/Cn2nhGhZpWEm+NeAC3Oco7XFLM/9h+icS1E+CIMjhqXmLDGX1YO+aCc+9G5WMVumYibPDww+5MnsLZlZgx1f/VxwIDAQAB"
 
 def replace_once(text, before, after):
@@ -40,6 +40,28 @@ def plan(root):
     changes[manifest] = data
     background = src / "entrypoints/background.ts"
     changes[background] = 'import {installHAMonitor} from "./utils/haBridge";\n' + replace_once(background.read_text(), "  main() {", "  main() {\n    installHAMonitor();")
+    # Observe the existing confirmation path only, after its counter write succeeds.
+    # Never add an extra store request or change authentication/claim decisions.
+    confirmed = src / "entrypoints/utils/confirmedClaims.ts"
+    data = confirmed.read_text()
+    data = replace_once(data,
+        "async function addToClaimHistory(claim: ClaimConfirmed, url: string | undefined, now: Date): Promise<void> {",
+        "async function addToClaimHistory(claim: ClaimConfirmed, url: string | undefined, now: Date): Promise<ReturnType<typeof claimRecord>> {")
+    data = replace_once(data, "        return;\n    }\n    await updateStorageItem<unknown>(CLAIM_HISTORY_KEY, (stored) => addClaimRecord(readClaimHistory(stored), record));",
+        "        return null;\n    }\n    await updateStorageItem<unknown>(CLAIM_HISTORY_KEY, (stored) => addClaimRecord(readClaimHistory(stored), record));\n    return record;")
+    data = replace_once(data,
+        '    await addToClaimHistory(claim, url, now).catch((error: unknown) => logError("claimHistory", error, now));',
+        '    let confirmedTitle = claim.title;\n    await addToClaimHistory(claim, url, now).then(record => { if (record) confirmedTitle = record.title; }).catch((error: unknown) => logError("claimHistory", error, now));')
+    data = replace_once(data,
+        '    await updateStorageItem<unknown>("counter", (stored) => readCounter(stored) + 1);',
+        '    const total = await updateStorageItem<unknown>("counter", (stored) => readCounter(stored) + 1);\n'
+        '    try {\n'
+        '        if (await getStorageItem(HA_MONITOR_KEY) === true) {\n'
+        '            const recordedAt = new Date().toISOString();\n'
+        '            await updateStorageItem<unknown>(CONFIRMED_KEY, stored => appendConfirmation(stored, total, claim.platform, confirmedTitle, recordedAt));\n'
+        '        }\n'
+        '    } catch { console.warn("HA monitoring: confirmation detail unavailable"); }')
+    changes[confirmed] = 'import {KEY as HA_MONITOR_KEY, CONFIRMED_KEY, appendConfirmation} from "./haSnapshot";\n' + data
     popup = src / "entrypoints/popup/App.tsx"
     changes[popup] = 'import MonitorSwitch from "../utils/haMonitorSwitch";\n' + replace_once(popup.read_text(), "<Footer/>", "<MonitorSwitch/>\n            <Footer/>")
     for source, dest in [("snapshot.ts","haSnapshot.ts"), ("diagnostics.ts","haDiagnostics.ts"), ("bridge.ts","haBridge.ts"), ("MonitorSwitch.tsx","haMonitorSwitch.tsx")]:

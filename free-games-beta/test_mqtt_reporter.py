@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
-from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor
+from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 def report(age=0):
@@ -41,6 +41,8 @@ class ReporterTests(unittest.TestCase):
         for key in ("heartbeat","confirmed_count","epic_claim","fab_login"):
             self.assertEqual(rows["sensor.free_games_beta_"+key]["availability_topic"],"free_games_beta/test/availability")
         self.assertEqual(rows["sensor.free_games_beta_reporting_status"]["entity_category"],"diagnostic")
+        for key in ("confirmed_count","epic_check","fab_claim"):
+            self.assertEqual(rows["sensor.free_games_beta_"+key]["json_attributes_topic"],"free_games_beta/test/"+key+"_attributes")
     def test_diagnostic_status_and_feed_isolation(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)/"report.json"
@@ -62,6 +64,8 @@ class ReporterTests(unittest.TestCase):
                     self.assertEqual(messages["root/availability"],"online" if expected=="healthy" else "offline")
                     self.assertEqual("root/confirmed_count" in messages,expected=="healthy")
                     self.assertEqual("root/recent_games_attributes" in messages,expected=="healthy")
+                    self.assertEqual("root/confirmed_count_attributes" in messages,expected=="healthy")
+                    self.assertEqual("root/fab_claim_attributes" in messages,expected=="healthy")
                     self.assertNotIn("PRIVATE",str(messages))
                     self.assertNotIn("secret",str(messages))
                     self.assertFalse(send.call_args_list[-2].kwargs.get("retain",False))
@@ -93,6 +97,51 @@ class ReporterTests(unittest.TestCase):
             self.assertIn("sensor.free_games_beta_fab_"+stage, configs)
         self.assertEqual(values["confirmed_count"], 2)
 
+
+    def test_claim_batch_only_matches_new_confirmations(self):
+        tracker = ClaimBatch()
+        old = report(60)
+        self.assertEqual(tracker.update(old)["claims"], [])
+        new = report()
+        new["confirmedCount"] = 6
+        new["libraryHistory"] = [{"title":"Already owned","store":"epic","recordedAt":new["reportedAt"]}]
+        def row(seq, title, store="epic", at=None):
+            return {"sequence":seq,"store":store,"title":title,"recordedAt":at or (NOW-timedelta(seconds=5)).isoformat()}
+        new["confirmedClaims"] = [row(1,"Old"),row(3,"New"),row(4,None,"fab"),
+                                  row(5,"Ambiguous"),row(5,"Other"),row(6,"Old timestamp",at=old["reportedAt"]),
+                                  row(8,"Future sequence")]
+        batch = tracker.update(new)
+        self.assertEqual((batch["from_count"],batch["to_count"]),(2,6))
+        self.assertEqual(batch["claims"],[{"store":"epic","title":"New"},{"store":"fab","title":None}])
+        self.assertEqual(tracker.update(new)["claims"],[])
+        reset = dict(new,confirmedCount=0,reportedAt=(NOW+timedelta(seconds=1)).isoformat())
+        self.assertEqual(tracker.update(reset)["claims"],[])
+        next_report = dict(new,confirmedCount=1,reportedAt=(NOW+timedelta(seconds=2)).isoformat())
+        self.assertEqual(tracker.update(next_report)["claims"],[])
+        tracker.update(None)
+        self.assertEqual(tracker.update(new)["claims"],[])
+        self.assertEqual(ClaimBatch().update(new)["claims"],[])
+
+    def test_publish_attributes_before_count_and_preserve_store_dates(self):
+        tracker = ClaimBatch()
+        tracker.update(report(60))
+        new = report()
+        new["confirmedCount"] = 3
+        new["confirmedClaims"] = [{"sequence":3,"store":"epic","title":"New","recordedAt":new["reportedAt"]}]
+        new["stores"]["epic"]["check"]["lastOkAt"] = new["reportedAt"]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"report.json"
+            p.write_text(json.dumps(new))
+            monitor = Mock()
+            monitor.values.return_value = {}
+            with patch("mqtt_reporter.publish") as send:
+                publish_cycle(Mock(),"root",monitor,p,NOW,tracker)
+                topics = [call.args[1] for call in send.call_args_list]
+                self.assertLess(topics.index("root/confirmed_count_attributes"),topics.index("root/confirmed_count"))
+                messages = {call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/confirmed_count_attributes"]["claims"],[{"store":"epic","title":"New"}])
+                self.assertEqual(messages["root/epic_check_attributes"]["last_success_at"],new["reportedAt"])
+                self.assertIsNone(messages["root/fab_check_attributes"]["last_success_at"])
 
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")
