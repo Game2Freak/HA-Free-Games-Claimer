@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.10 (candidate; not published)
+
+- Give the bundled Chromium extension a unique four-part version (4.4.1.10), while retaining the upstream version 4.4.1 for display and update comparisons, the same public key/extension ID, permissions and profile. This is intended to avoid stale background workers after upgrades; real Raspberry Pi upgrade testing is still required.
+- Reconfigure opt-in reporting on extension installation/update and show a separate last automatic attempt and compiled background revision in diagnostics.
+- Distinguish legacy five-store reports, incompatible field/store sets, schema versions and invalid timestamps/counts/store/history values with fixed rejection codes. Continue strict validation and do not log payloads or account data.
+- Add package-version/identity and legacy-schema regression tests; keep the same report schema and MQTT discovery IDs. No new configuration options. Beta.9 remains available for rollback with a pre-upgrade backup.
+
 ## 0.2.0-beta.9
 
 - Add reporting diagnostics directly in the extension popup: preference, native permission, last attempt/result, last accepted snapshot and monitoring alarm. A manual test sends only the existing allowlisted snapshot; no game/store request is triggered.
@@ -59,5 +66,6 @@
 - Separate beta profile and administrative Ingress dashboard.
 - Pinned upstream extension with optional local reporting.
 - Live native messaging and Home Assistant installation require testing.
+
 
 

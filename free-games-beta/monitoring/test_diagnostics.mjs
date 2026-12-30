@@ -16,9 +16,11 @@ await test({permission:fail},'permission_error');
 await test({snapshot:fail},'snapshot_error');
 await test({send:fail},'native_unreachable');
 await test({send:async()=>({accepted:false,reason:'invalid_report'})},'invalid_report');
+await test({send:async()=>({accepted:false,reason:'legacy_store_set'})},'legacy_store_set');
 await test({send:async()=>({accepted:false,reason:'PRIVATE'})},'native_rejected');
 await test({send:async()=>undefined},'native_rejected');
 let reads = 0;
 await test({enabled:async()=>++reads===1,send:fail},'disabled');
 assert.equal(acknowledgement({accepted:'true'}),'native_rejected');
 console.log('Diagnostic checks passed');
+

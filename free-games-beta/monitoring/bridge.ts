@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {browser} from "wxt/browser";
 import {KEY, KEYS, snapshot} from "./haSnapshot";
-import {DIAGNOSTIC_KEY, diagnose, type Diagnostic, type Source} from "./haDiagnostics";
+import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, diagnose, type Diagnostic, type Source} from "./haDiagnostics";
 import {ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM} from "@/entrypoints/utils/scheduling.ts";
 const HOST = "org.hafreegames.monitor";
 const ALARM = "ha-monitor-snapshot-v1";
@@ -26,8 +26,10 @@ export async function runReport(source: Source): Promise<Diagnostic> {
         send: payload => browser.runtime.sendNativeMessage(HOST, payload),
     }, source);
     result.scheduleAvailable = scheduleAvailable;
+    result.overlayRevision = OVERLAY_REVISION;
     try {
         await browser.storage.local.set({[DIAGNOSTIC_KEY]: result,
+            ...(source === "background" ? {[BACKGROUND_KEY]: result} : {}),
             ...(result.code === "accepted" ? {[ACCEPTED_KEY]: new Date().toISOString()} : {})});
     } catch { console.warn("HA monitoring: diagnostic storage unavailable"); }
     if (result.code !== "accepted" && result.code !== "disabled") console.warn("HA monitoring:", result.code);
@@ -61,6 +63,8 @@ export function installHAMonitor() {
     browser.permissions.onAdded.addListener(() => { void configure(); });
     browser.permissions.onRemoved.addListener(() => { void configure(); });
     browser.runtime.onStartup.addListener(() => { void configure(); });
+    browser.runtime.onInstalled.addListener(() => { void configure(); });
     void configure();
 }
 export {ACCEPTED_KEY, ALARM};
+

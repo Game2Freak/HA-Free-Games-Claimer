@@ -27,7 +27,7 @@ MQTT_REPORTER = "optional MQTT reporting"
 EXTENSION = Path("/opt/free-games-monitor/extension")
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 sys.path.insert(0, "/opt/free-games-monitor")
-from native_host import validate
+from native_host import ReportValidationError, validate
 children = []
 stopping = False
 monitor_state = None
@@ -95,6 +95,10 @@ def publish_monitor():
             raise ValueError("Report exceeds limit")
         report = validate(json.loads(result.stdout))
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(report["reportedAt"].replace("Z", "+00:00"))).total_seconds()
+    except ReportValidationError as error:
+        REPORT.unlink(missing_ok=True)
+        monitor_log("native snapshot rejected: " + error.code)
+        return
     except (ValueError, TypeError, OverflowError):
         REPORT.unlink(missing_ok=True)
         monitor_log("native snapshot rejected by add-on validation")
@@ -281,6 +285,7 @@ if __name__ == "__main__":
         cleanup()
         VNC_PASSWORD.unlink(missing_ok=True)
     raise SystemExit(status)
+
 
 
 

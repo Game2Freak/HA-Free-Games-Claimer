@@ -2,7 +2,7 @@
 import {useEffect, useState} from "react";
 import {browser} from "wxt/browser";
 import {KEY} from "./haSnapshot";
-import {DIAGNOSTIC_KEY, type Diagnostic} from "./haDiagnostics";
+import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, type Diagnostic} from "./haDiagnostics";
 import {runReport, ACCEPTED_KEY, ALARM} from "./haBridge";
 const descriptions: Record<Diagnostic["code"], string> = {
     accepted: "Accepted by the local add-on",
@@ -15,6 +15,15 @@ const descriptions: Record<Diagnostic["code"], string> = {
     native_rejected: "Native host did not acknowledge the report",
     invalid_frame: "Native host rejected the message format",
     invalid_report: "Native host rejected the report data",
+    report_fields_mismatch: "Report fields are incompatible",
+    unsupported_schema: "Unsupported report schema",
+    legacy_store_set: "Old five-store reporting worker; reload the extension",
+    store_set_mismatch: "Store list is incompatible",
+    invalid_timestamp: "Invalid report timestamp",
+    invalid_count: "Invalid confirmed count",
+    invalid_store: "Invalid store state",
+    invalid_status: "Invalid check or claim state",
+    invalid_history: "Invalid library history",
     write_failed: "Native host could not save its report",
     unexpected_caller: "Native host rejected the caller",
     host_error: "Unexpected native host error",
@@ -25,15 +34,17 @@ export default function MonitorSwitch() {
     const [allowed,setAllowed] = useState<boolean | null>(null);
     const [alarm,setAlarm] = useState<string>("Unknown");
     const [diagnostic,setDiagnostic] = useState<Diagnostic>();
+    const [background,setBackground] = useState<Diagnostic>();
     const [lastAccepted,setLastAccepted] = useState<string>();
     const [message,setMessage] = useState("");
     const [ready,setReady] = useState(false);
     const [working,setWorking] = useState(false);
     async function refresh() {
         try {
-            const value = await browser.storage.local.get([KEY, DIAGNOSTIC_KEY, ACCEPTED_KEY]);
+            const value = await browser.storage.local.get([KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY]);
             setOn(value[KEY] === true);
             setDiagnostic(value[DIAGNOSTIC_KEY] as Diagnostic | undefined);
+            setBackground(value[BACKGROUND_KEY] as Diagnostic | undefined);
             setLastAccepted(value[ACCEPTED_KEY] as string | undefined);
             setAllowed(await browser.permissions.contains({permissions:["nativeMessaging"]}));
             setReady(true);
@@ -46,7 +57,7 @@ export default function MonitorSwitch() {
     useEffect(() => {
         const changed = () => { void refresh(); };
         const storageChanged = (changes: Record<string, unknown>, area: string) => {
-            if (area === "local" && [KEY, DIAGNOSTIC_KEY, ACCEPTED_KEY].some(key => key in changes)) changed();
+            if (area === "local" && [KEY, DIAGNOSTIC_KEY, BACKGROUND_KEY, ACCEPTED_KEY].some(key => key in changes)) changed();
         };
         browser.storage.onChanged.addListener(storageChanged);
         browser.permissions.onAdded.addListener(changed);
@@ -89,7 +100,11 @@ export default function MonitorSwitch() {
         <p role="status">{message}</p>
         <details open>
             <summary>Reporting diagnostics</summary>
-            <p>Extension: {browser.runtime.getManifest().version}</p>
+            <p>Upstream extension: {browser.runtime.getManifest().version_name ?? browser.runtime.getManifest().version}</p>
+            <p>Bundled version: {browser.runtime.getManifest().version} · Reporting revision: {OVERLAY_REVISION}</p>
+            <p>Last automatic attempt: {displayTime(background?.attemptedAt)} ({background ? descriptions[background.code] ?? "Unknown result" : "not recorded"})</p>
+            <p>Background revision: {background?.overlayRevision ?? "Not recorded"}</p>
+            {background && background.overlayRevision !== OVERLAY_REVISION && <p>Background reporting revision differs. Reload the extension without removing it.</p>}
             <p>Last attempt: {displayTime(diagnostic?.attemptedAt)} ({diagnostic?.source ?? "not recorded"})</p>
             <p>Result: {diagnostic ? descriptions[diagnostic.code] ?? "Unknown result" : "No attempt recorded"} {diagnostic ? "(" + diagnostic.code + ")" : ""}</p>
             <p>Next monitoring alarm: {alarm}</p>
@@ -98,3 +113,4 @@ export default function MonitorSwitch() {
         </details>
     </section>;
 }
+

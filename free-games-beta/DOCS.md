@@ -147,3 +147,14 @@ In the beta desktop, open the bundled **Free Game Claimer (HA Monitor)** popup a
 - Diagnostics contain only fixed result labels and timestamps, not report payloads, account details, URLs, credentials, cookies or raw exception messages. Existing monitoring still reports its normal allowlisted fields locally.
 
 No new configuration options are required. The release keeps the existing profile and upstream extension revision. Both architecture images were built and public pulls verified before activation.
+
+
+## Extension update reliability (beta.10 candidate)
+
+Chromium uses the bundled four-part version (4.4.1.10) to distinguish this build from beta.9 even when the upstream code remains at 4.4.1. The displayed upstream version and MQTT version comparison are unchanged. The public key, extension ID, native host name, permission switch and profile path are unchanged. Future beta releases must increment the overlay revision in monitoring/prepare.py, update the build checks, and verify the image before advertising it.
+
+The popup now records the latest automatic attempt separately from manual tests, and shows the compiled background reporting revision. If the revision differs from the popup revision or the native host reports `legacy_store_set`, reload the extension from Chromium's extensions page without removing it. Other rejection codes distinguish incompatible field/store sets, unsupported schema, invalid timestamp, count, store status or library history. No unknown data is accepted or logged.
+
+Beta.9 live test on 30 December 2026: manual report succeeded, automatic reports were rejected approximately once a minute. Reloading the existing extension restored three consecutive reports (09:56:14, 09:57:14 and 09:58:14 GMT). A stale background worker is a plausible cause, not proven. The new versioning is intended to avoid that problem; verify a real upgrade without manually reloading.
+
+Before installing beta.10, take a Home Assistant backup of beta including its data. After upgrade, leave the extension alone for three minutes and confirm the last report updates each minute, the background revision is 10, and game-store sessions and confirmed count remain intact. If necessary restore the beta.9 backup including data; do not uninstall and delete the profile. Rollback to a lower Chromium extension version has not been tested without a backup.
