@@ -79,7 +79,7 @@ The existing `sensor.free_games_beta_worker_status` retains its state and entity
 
 New optional `sensor.free_games_beta_run_activity` with state and active/observed store IDs, batch position and report timestamp attributes as documented in the beta add-on. Use for read-only status, not for confirmed claim counts or triggering transactions. The existing blueprint and all other entities remain unchanged. Fast operations can be missed; live run status is not a detailed run history.
 
-## Beta.17 candidate: scheduled run alerts (not released)
+## Beta.17: scheduled run alerts
 
 Re-import the same blueprint source after upgrading the add-on, then create up to two additional automations using categories **Scheduled check started** and **Scheduled check finished (summary)**. Select your existing mobile device. Toggle each automation individually from Settings → Automations & scenes; existing automations do not need deleting or recreating. Optionally disable the older plain **Check completed** automation because the detailed summary is a separate alert. Keep **Confirmed claims** enabled if you want titles arriving after the run finishes.
 

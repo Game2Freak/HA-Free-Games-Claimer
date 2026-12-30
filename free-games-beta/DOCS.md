@@ -228,7 +228,7 @@ Attributes: `active_stores` (the currently observed store processing paths; Epic
 
 Reporting changes are local, coalesced and optional. They do not change claim logic, store requests, scheduling or profile settings. No new configuration or notification blueprint import is required. Lovelace may optionally use this sensor after live validation.
 
-## Scheduled check notifications (beta.17 candidate; not released)
+## Scheduled check notifications (beta.17)
 
 Optional opt-in reporting observes existing upstream **scheduled** run entry/exit (not manual Claim now). The last recorded start and finish are stored privately in extension storage, even when a run starts and finishes between MQTT samples. If the worker stops mid-run, there is no synthetic completion; the latest finished record can be from an earlier run. A finish indicates the background function returned or ended with an error, not that every claim tab has closed. Reports include only a bounded allowlist: timestamps, last observed check result per store, and up to ten titles/stores from confirmation metadata observed within the run's time window (up to 50 recorded details). This is not exact attribution to a particular scheduled run; subsequent claims remain covered by the original confirmed-claims notification. Store check OK is not proof of owning a game.
 

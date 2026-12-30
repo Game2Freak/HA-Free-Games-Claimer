@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.17 (candidate, not released)
+## 0.2.0-beta.17
 
 - Observe existing scheduled background run entry and exit; store bounded opt-in start and finish records, including last observed result per store and confirmation-only details recorded in the run time window. A stopped worker has no invented finish. No scheduling, claim, authentication or store requests changed.
 - Expose two durable MQTT sensors for scheduled-run start and finish. Add independently enabled blueprint categories for start and finish summary. Reject unchanged, old, or unavailable-to-known alert transitions to reduce duplicate/replayed alerts; missed offline events are not replayed. Summary is not a guarantee all claim tabs ended. Confirmed claims after the check are still covered by the existing claim alert.
