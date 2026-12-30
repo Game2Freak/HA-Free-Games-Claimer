@@ -173,7 +173,7 @@ def direct_vnc_args(options, password_path=VNC_PASSWORD):
         log("Direct VNC disabled: set a unique random eight-character alphanumeric password.")
         return None
     return ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-            "-listen", "0.0.0.0", "-no6", "-noipv6", "-rfbport", "5901", "-forever",
+            "-listen", "0.0.0.0", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5901", "-forever",
             "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)]
 
 def start_direct_vnc(options):
@@ -210,7 +210,7 @@ def main():
     wait_display()
     start("window manager", ["openbox"], browser_user=True)
     start("local VNC", ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-                        "-localhost", "-listen", "127.0.0.1", "-no6", "-noipv6", "-rfbport", "5900", "-forever", "-shared",
+                        "-localhost", "-listen", "127.0.0.1", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5900", "-forever", "-shared",
                         "-noremote", "-nopw"], browser_user=True)
     start("local WebSocket bridge", ["websockify", "127.0.0.1:6080",
                                      "127.0.0.1:5900"], browser_user=True)

@@ -78,7 +78,7 @@ def main():
             else:
                 raise RuntimeError("Display did not become ready")
             common = ["x11vnc", "-display", ":99", "-auth", str(auth),
-                      "-no6", "-noipv6", "-forever", "-shared", "-noremote"]
+                      "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-forever", "-shared", "-noremote"]
             password = Path(tmp) / "test-password"
             password.write_text("Test1234\n")
             password.chmod(0o600)

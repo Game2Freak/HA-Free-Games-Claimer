@@ -30,8 +30,10 @@ class StartupTests(unittest.TestCase):
 
     def test_direct_vnc_ipv4_and_auth_preserved(self):
         args = start.direct_vnc_args({"direct_vnc": True, "vnc_password": "AbCd1234"})
-        for flag in ("-no6", "-noipv6", "-noremote", "-passwdfile"):
+        for flag in ("-no6", "-noipv6", "-rfbportv6", "-httpportv6", "-noremote", "-passwdfile"):
             self.assertIn(flag, args)
+        self.assertEqual(args[args.index("-rfbportv6")+1], "0")
+        self.assertEqual(args[args.index("-httpportv6")+1], "0")
         self.assertNotIn("-nopw", args)
         self.assertNotIn("AbCd1234", args)
         self.assertIsNone(start.direct_vnc_args({"direct_vnc": False}))
