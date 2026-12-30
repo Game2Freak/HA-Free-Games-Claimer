@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.9 (candidate; not published)
+## 0.2.0-beta.9
 
 - Add reporting diagnostics directly in the extension popup: preference, native permission, last attempt/result, last accepted snapshot and monitoring alarm. A manual test sends only the existing allowlisted snapshot; no game/store request is triggered.
 - Distinguish native framing, schema rejection, write and acknowledgement failures; report only fixed diagnostic codes and timestamps. Retry when permission changes and allow a snapshot even if upstream schedule lookup fails.

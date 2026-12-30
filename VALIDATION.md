@@ -55,9 +55,9 @@ Ingress URL generation also passed in a stubbed browser DOM.
 - Pi acceptance pending: actual Fab sign-in, all existing store sessions, fresh six-store report, retained confirmed count, Ingress/VNC and phone notification delivery. Re-import existing notification blueprint to add Fab triggers. Stable unchanged.
 
 
-## Beta.9 diagnostic candidate (30 December 2026)
+## Beta.9 diagnostic release (30 December 2026)
 
 - Beta.8 was installed but the monitoring feed became unavailable even after the opt-in switch was toggled. MQTT connected; the precise failure stage was not established.
 - Local: synthetic report and schema validation, reporting result scenarios (including disabled consent, missing permission, rejected acknowledgement and thrown errors), native frame/acknowledgement tests, overlay compatibility anchors and Python syntax checks passed.
 - Existing desktop regression tests: three passed; actual D-Bus socket creation was blocked by the authoring environment. Native AMD64/ARM64 build, real Chromium popup, real native messaging, MQTT recovery, and persistent profile on the Raspberry Pi still require verification.
-- Stable remains untouched. Keep installed beta.8 until validated beta.9 images are published and checked.
+- Initial CI TypeScript native-message parameter mismatch was corrected. Both corrected native builds, static checks, desktop regression tests and VNC verification passed (PR #5; beta validation run 52722720678, repository validation run 52722720600). Versioned image publication run 52722968735 and anonymous AMD64/ARM64 image pull run 52723384938 passed before configuration activation. Live Raspberry Pi diagnostics and MQTT feed recovery remain awaiting testing. Stable remains untouched.

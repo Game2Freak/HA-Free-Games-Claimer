@@ -5,7 +5,7 @@
 1. Start the beta and open its Web UI. Wait until all desktop processes are running.
 2. Open the browser desktop. Open Chromium's extensions menu and look for **Free Game Claimer (HA Monitor)**. If it is absent, visit chrome://extensions, enable Developer mode and use Load unpacked, choosing /opt/free-games-monitor/extension.
 3. Open the extension popup; click **Enable HA reporting** and approve the native messaging permission. No store login is needed for the first heartbeat test.
-4. Return to the beta Web UI using the Home Assistant sidebar. A report should arrive within about a minute; allow up to three minutes. If no report arrives, check that reporting is enabled and send the add-on logs (redact personal information). In the beta.9 candidate, use the reporting diagnostics described below.
+4. Return to the beta Web UI using the Home Assistant sidebar. A report should arrive within about a minute; allow up to three minutes. If no report arrives, check that reporting is enabled and send the add-on logs (redact personal information). In the beta.9, use the reporting diagnostics described below.
 5. Manually sign in to stores if desired. Complete any verification yourself. Use the upstream UI to configure store activity. The beta doesn't migrate settings or credentials. Stop the stable browser before enabling claiming in beta.
 6. Restart beta and check that its profile and monitoring preference persist. Disable HA reporting and confirm the dashboard becomes stale after three minutes.
 
@@ -136,7 +136,7 @@ startup timestamps in Logs. Existing profiles and Configuration remain intact;
 keep an add-on backup and use the supported restore process if needed.
 
 
-## Reporting diagnostics (beta.9 candidate)
+## Reporting diagnostics (beta.9)
 
 In the beta desktop, open the bundled **Free Game Claimer (HA Monitor)** popup and scroll to **Home Assistant reporting**. There is no need to find Chromium's Errors button.
 
@@ -146,4 +146,4 @@ In the beta desktop, open the bundled **Free Game Claimer (HA Monitor)** popup a
 - If the test succeeds but Home Assistant remains unavailable, allow up to three minutes and check the add-on Log tab for `HA monitoring report:` and `MQTT monitoring feed:`. These log state changes rather than every polling cycle.
 - Diagnostics contain only fixed result labels and timestamps, not report payloads, account details, URLs, credentials, cookies or raw exception messages. Existing monitoring still reports its normal allowlisted fields locally.
 
-No new configuration options are required. The candidate keeps the existing profile and upstream extension revision. Keep beta.8 installed until the new image is validated and published for both architectures.
+No new configuration options are required. The release keeps the existing profile and upstream extension revision. Both architecture images were built and public pulls verified before activation.

@@ -21,7 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
-- Beta.9 candidate: in-extension reporting test and privacy-safe diagnostic results; clearer add-on/MQTT monitoring logs (not yet published).
+- Beta.9: in-extension reporting test and privacy-safe diagnostic results; clearer add-on/MQTT monitoring logs.
 - Beta: optional MQTT discovery, extension-versus-upstream version information and update alerts; prebuilt container images for ARM64 and AMD64.
 - Beta: nine independently configurable Companion app notification categories through a Home Assistant blueprint.
 - Beta.7: descriptive Configuration labels and clearer Ingress store status wording. Existing options and sensor IDs are preserved.
