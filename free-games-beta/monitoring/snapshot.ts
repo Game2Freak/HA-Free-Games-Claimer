@@ -12,7 +12,7 @@ const stores = {
 export const KEY = "haMonitorEnabled";
 export const CONFIRMED_KEY = "haConfirmedClaimsV1";
 const CONFIRMED_LIMIT = 50;
-export const KEYS = [KEY, CONFIRMED_KEY, "counter", "lastCheckAt", "claimHistory",
+export const KEYS = [KEY, CONFIRMED_KEY, "counter", "lastCheckAt", "claimHistory", "isClaiming", "claimProgress",
     ...Object.values(stores).flatMap(([, p]) => [p+"LoggedIn",p+"Health",p+"ClaimHealth",p+"Check"])];
 function obj(value: unknown): Record<string, unknown> {
     return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -84,4 +84,26 @@ export function snapshot(stored: Record<string, unknown>, now: string, nextCheck
                 check: stage(stored[p+"Health"]), claim: stage(stored[p+"ClaimHealth"])}];
         })),
     };
+}
+
+type LiveRun = {running: unknown; active: unknown; outcomes: unknown; batchStore: unknown};
+const storeId = (name: unknown) => Object.entries(stores).find(([, [label]]) => label === name)?.[0] ?? null;
+function storeIds(values: unknown): string[] {
+    return Array.isArray(values) ? [...new Set(values.map(storeId).filter((id): id is string => id !== null))].sort() : [];
+}
+export function runActivity(stored: Record<string, unknown>, live: LiveRun) {
+    // The live worker flag is authoritative for its own run, not the persisted
+    // isClaiming flag (which can survive interruption). Never equate tabs with claims.
+    const state = live.running === true ? "running" : live.running === false && stored.isClaiming !== true ? "idle" : "uncertain";
+    const activeStores = state === "running" ? storeIds(live.active) : [];
+    const observedStores = state === "running" && Array.isArray(live.outcomes)
+        ? storeIds(live.outcomes.map(entry => obj(entry).platform)) : [];
+    const progress = obj(stored.claimProgress);
+    const owner = storeId(live.batchStore);
+    const batch = state === "running" && owner && activeStores.includes(owner) &&
+        typeof progress.current === "number" && Number.isSafeInteger(progress.current) &&
+        typeof progress.total === "number" && Number.isSafeInteger(progress.total) &&
+        progress.current >= 1 && progress.total >= 2 && progress.total <= 100000 && progress.current <= progress.total
+        ? {store: owner, current: progress.current, total: progress.total} : null;
+    return {state, activeStores, observedStores, batch};
 }

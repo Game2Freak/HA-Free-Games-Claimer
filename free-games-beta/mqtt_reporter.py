@@ -143,6 +143,7 @@ def definitions():
         "recent_games": ("Recent games", "mdi:format-list-bulleted", None),
         "history_status": ("Claim history status", "mdi:database-check-outline", None),
         "worker_status": ("Background worker status", "mdi:puzzle-check-outline", None),
+        "run_activity": ("Claim run activity", "mdi:progress-clock", None),
         "history_total": ("Recorded claims total", "mdi:archive-outline", None),
         "history_month": ("Recorded claims this month", "mdi:calendar-month-outline", None),
     }
@@ -178,7 +179,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key in ("confirmed_count", "history_total", "history_month", "worker_status") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+        if key in ("confirmed_count", "history_total", "history_month", "worker_status", "run_activity") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -315,6 +316,14 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
         worker, worker_attrs = worker_status(report)
         publish(client, f"{root}/worker_status_attributes", worker_attrs)
         publish(client, f"{root}/worker_status", worker)
+        activity = report.get("runActivity") if report.get("reportSource") == "background" and worker == "current" else None
+        activity = activity or {}
+        batch_progress = activity.get("batch") or {}
+        publish(client, f"{root}/run_activity_attributes", {
+            "active_stores": activity.get("activeStores", []), "observed_stores": activity.get("observedStores", []),
+            "batch_store": batch_progress.get("store"), "batch_current": batch_progress.get("current"),
+            "batch_total": batch_progress.get("total"), "reported_at": report["reportedAt"]})
+        publish(client, f"{root}/run_activity", activity.get("state", "unknown"))
         # Publish matching attributes before their state; notification checks
         # both ends of the count transition and falls back if attributes lag.
         publish(client, f"{root}/confirmed_count_attributes", batch)

@@ -50,6 +50,10 @@ class DiagnosticTests(unittest.TestCase):
         for invalid in [None, dict(upgrade,version="4.4.1.65536"),dict(upgrade,result="PRIVATE"),
                         dict(upgrade, extra="PRIVATE"),dict(upgrade,checkedAt="2026-02-30T08:00:00.000Z"),dict(upgrade,checkedAt=None)]:
             self.assertEqual(reason(dict(report,upgradeCheck=invalid)),"invalid_upgrade_check")
+        activity = {"state":"running","activeStores":["epic","steam"],"observedStores":["fab"],"batch":{"store":"epic","current":2,"total":3}}
+        self.assertEqual(host.validate(dict(report,runActivity=activity))["runActivity"],activity)
+        for invalid in [None,dict(activity,state="PRIVATE"),dict(activity,activeStores=["epic","epic"]),dict(activity,observedStores=["PRIVATE"]),dict(activity,state="idle"),dict(activity,batch=dict(activity["batch"],current=True)),dict(activity,batch=dict(activity["batch"],store="gog")),dict(activity,batch=dict(activity["batch"],total=100001)),dict(activity,extra="PRIVATE")]:
+            self.assertEqual(reason(dict(report,runActivity=invalid)),"invalid_run_activity")
         row = {"sequence":1,"store":"fab","title":"Asset","recordedAt":report["reportedAt"]}
         self.assertEqual(host.validate(dict(report, confirmedClaims=[row]))["confirmedClaims"], [row])
         self.assertEqual(host.validate(dict(report, confirmedClaims=[dict(row,title=None)]))["confirmedClaims"][0]["title"], None)

@@ -33,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 32)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 32)
+        self.assertEqual(len(configs), 33)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 33)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -203,6 +203,28 @@ class ReporterTests(unittest.TestCase):
                 self.assertEqual(messages["root/worker_status"],"current")
                 self.assertEqual(messages["root/confirmed_count"],"2")
                 self.assertEqual(messages["root/availability"],"online")
+
+    def test_run_activity_read_only(self):
+        from prepare import OVERLAY_REVISION
+        activity = {"state":"running","activeStores":["epic","steam"],"observedStores":["fab"],"batch":{"store":"epic","current":2,"total":3}}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"status.json"
+            monitor = Mock()
+            monitor.values.return_value = {"extension_version":"4.4.1"}
+            for payload, expected in [
+                (dict(report(),reportSource="background",workerRevision=OVERLAY_REVISION,runActivity=activity),"running"),
+                (dict(report(),reportSource="manual",workerRevision=OVERLAY_REVISION,runActivity=activity),"unknown"),
+                (dict(report(),reportSource="background",workerRevision=15,runActivity=activity),"unknown"),
+                (report(),"unknown")]:
+                path.write_text(json.dumps(payload))
+                with patch("mqtt_reporter.publish") as send:
+                    self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW),"healthy")
+                    messages = {call.args[1]:call.args[2] for call in send.call_args_list}
+                    self.assertEqual(messages["root/run_activity"],expected)
+                    self.assertEqual(messages["root/run_activity_attributes"]["active_stores"],["epic","steam"] if expected=="running" else [])
+                    self.assertEqual(messages["root/run_activity_attributes"]["batch_current"],2 if expected=="running" else None)
+                    self.assertEqual(messages["root/confirmed_count"],"2")
+                    self.assertEqual(messages["root/availability"],"online")
 
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")

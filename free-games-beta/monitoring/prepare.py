@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 # Increase for every released bundled overlay, even if upstream is unchanged.
-OVERLAY_REVISION = 15
+OVERLAY_REVISION = 16
 PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6rsB5qKWQZt3kfO/YtZLee/8vCbpzKzRfIlAwBPuiUMCqUmyTcC7LnSPvN0qIXdPgAcMAi9WfFfRR0pa/Tcm7naiRxK4lJrYR4/fnmvweaL7oNcBGjByqTlXGExRip/nWhz7AekQv2RdpQTfoeq7xLE3QoFXqZeL468qzQFfjL4fQ1caia8wMcNdb+DvvwvdebWpTLoYcP3wz1oFiz2AvXP/BFUrAjn70skb0vmzf+X1i+GO+p/vtn19ffrq/Cn2nhGhZpWEm+NeAC3Oco7XFLM/9h+icS1E+CIMjhqXmLDGX1YO+aCc+9G5WMVumYibPDww+5MnsLZlZgx1f/VxwIDAQAB"
 
 def replace_once(text, before, after):
@@ -24,6 +24,7 @@ def plan(root):
         "entrypoints/utils/claimHistory.ts": ['"claimHistory"', "claimedAt", "title", "platform"],
         "entrypoints/utils/newGames.ts": ['"lastCheckAt"'],
         "entrypoints/utils/confirmedClaims.ts": ['"counter"'],
+        "entrypoints/utils/claimProgress.ts": ['CLAIM_PROGRESS_KEY = "claimProgress"', "current: number", "total: number"],
         "entrypoints/utils/scheduling.ts": ["ALARM_NAME", "FIRST_CLAIM_ALARM", "OFFLINE_RETRY_ALARM"],
     }
     for rel, anchors in checks.items():
@@ -39,7 +40,26 @@ def plan(root):
     data = replace_once(data, "optional_permissions: ['notifications'],", "optional_permissions: ['notifications', 'nativeMessaging'],")
     changes[manifest] = data
     background = src / "entrypoints/background.ts"
-    changes[background] = 'import {installHAMonitor} from "./utils/haBridge";\n' + replace_once(background.read_text(), "  main() {", "  main() {\n    installHAMonitor();")
+    data = background.read_text()
+    for anchor in ("isRunInProgress: false", "runOutcomes: [] as RunOutcome[]", "claimProgressHolder: null as Platforms | null"):
+        if anchor not in data:
+            raise ValueError("Review upstream run-state contract")
+    data = replace_once(data, "  main() {", "  main() {\n    installHAMonitor(() => ({running: this.isRunInProgress, outcomes: this.runOutcomes, batchStore: this.claimProgressHolder}));")
+    # Observe existing calls, including concurrent tracks; preserve every return,
+    # exception, check/claim decision, and scheduling side effect in the original.
+    def observe_method(source, start, end, platform):
+        source = replace_once(source, start, start + "\n    const haDone = observeStore(" + platform + ");\n    try {")
+        return replace_once(source, end, "    } finally { haDone(); }\n" + end)
+    data = observe_method(data,
+        "  async runStoreCheck(platform: Platforms, isEnabled: boolean, check: () => Promise<void>, fallbackUrl?: string) {",
+        "  },\n\n  // The flag is taken before anything awaits", "platform")
+    data = observe_method(data,
+        "  async checkGog(force: boolean = false, shouldClaim: boolean = true) {",
+        "  },\n\n  async getIndieGalaGamesList", "Platforms.GOG")
+    data = observe_method(data,
+        "  async checkPrimeGaming(shouldCheck: boolean, force: boolean = false, shouldClaim: boolean = true) {\n    if (!shouldCheck) return;",
+        "  },\n\n  async ungrantedLunaSite", "Platforms.PrimeGaming")
+    changes[background] = 'import {installHAMonitor, observeStore} from "./utils/haBridge";\n' + data
     # Observe the existing confirmation path only, after its counter write succeeds.
     # Never add an extra store request or change authentication/claim decisions.
     confirmed = src / "entrypoints/utils/confirmedClaims.ts"
