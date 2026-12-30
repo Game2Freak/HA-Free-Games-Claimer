@@ -27,6 +27,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && install -d -o root -g root -m 1777 /tmp/.X11-unix \
     && groupadd --gid 1000 browser \
     && useradd --uid 1000 --gid 1000 --home-dir /data/home --no-create-home --shell /bin/bash browser
+COPY fix_chromium_shm.py /tmp/fix_chromium_shm.py
+RUN python3 /tmp/fix_chromium_shm.py && rm /tmp/fix_chromium_shm.py
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY start.py /usr/local/bin/start-desktop.py
 COPY index.html /usr/share/novnc/index.html

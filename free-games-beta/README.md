@@ -7,6 +7,7 @@ A separate experimental Home Assistant add-on that runs a persistent Chromium de
 - Optional MQTT monitoring, extension version checks, confirmed claims, store status and Companion app notification blueprint.
 - Prebuilt AMD64 and ARM64 images; no local extension compilation on your Raspberry Pi.
 - Persistent settings and manual store authentication; no shared profile with stable.
+- Beta.8 candidate addresses desktop startup/shutdown warnings; existing configuration descriptions and MQTT entities remain unchanged. See troubleshooting for remaining container messages.
 
 Start the add-on, open the Web UI, enable HA reporting in the bundled extension and the MQTT option if you want Home Assistant entities. Do not install a second copy of the extension or enable claiming in stable and beta simultaneously.
 

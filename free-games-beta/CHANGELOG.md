@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.8 (candidate; not published)
+
+- Correct the known Debian Chromium shared-memory probe when present; keep the distribution launcher and sandbox.
+- Keep the private browser session bus alive during graceful Chromium shutdown, with a bounded timeout and explicit forced-shutdown logging.
+- Explicitly restrict both VNC listeners to IPv4 while retaining the private Ingress loopback and optional password-protected direct VNC ports.
+- Add desktop startup and VNC listener regression checks on both native build runners. Document remaining container-only D-Bus/UPower messages.
+- Retain the upstream 4.4.0 pin, existing Configuration descriptions/options, profiles, monitoring and notifications. Stable unchanged.
+
 ## 0.2.0-beta.7
 
 - Add English Configuration labels, explanations, defaults, restart guidance and VNC network description.

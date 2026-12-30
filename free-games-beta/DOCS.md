@@ -93,3 +93,33 @@ The Ingress status page shows the last observed result. **Last result OK** means
 ## Notifications and troubleshooting
 
 See [notification setup](../home-assistant/README.md) for nine independent automation categories and the import URL. If monitoring stops, check that both the extension HA reporting switch and add-on MQTT option are enabled, the broker is available, and the native report is fresh. If an individual claim status is unknown, do not force a new claim; wait for a genuine offer or inspect the extension popup. For an upstream version update, wait for a tested beta image rather than installing another copy of the extension. For rollback, keep a Home Assistant app backup including data and use the supported restore procedure; versioned registry images are not overwritten. Never uninstall with data removal to troubleshoot.
+
+## Desktop startup and shutdown troubleshooting (beta.8 candidate)
+
+The startup maintenance candidate corrects a known Debian Chromium shared-memory
+probe that can receive more than one value on some container mount layouts. It
+keeps the normal Debian launcher and sandbox, using the actual filesystem's
+available space to retain the distribution's shared-memory fallback policy.
+The original warning was observed on the Raspberry Pi, but the installed
+package's exact mount output was not independently captured.
+
+The local Ingress VNC listener remains IPv4 loopback only (5900); optional
+direct VNC remains password-protected on 5901 with the configured private
+network host-port mapping. Both use IPv4 explicitly. No option or default
+changes, and no new network ports.
+
+The private browser session D-Bus process starts before Chromium and stops
+after it. The launcher requests a graceful browser shutdown first and logs
+if it must force termination. This is intended to reduce shutdown-time
+D-Bus/zygote errors and protect profile writes. A missing container system
+D-Bus service or UPower message can still occur; the add-on does not provide
+host power-management services or connect to the host system bus. Do not
+disable the browser sandbox or change Home Assistant protections to silence
+such messages. Persistent startup errors, browser exit, stale reports or
+unreachable Ingress need investigation rather than suppression.
+
+After an update, check Ingress, optional VNC, heartbeat, the extension version,
+all store sign-in states and the previously observed confirmed count. Restart
+only after ordinary browser use has finished and inspect both shutdown and
+startup timestamps in Logs. Existing profiles and Configuration remain intact;
+keep an add-on backup and use the supported restore process if needed.
