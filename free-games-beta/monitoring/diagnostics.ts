@@ -3,7 +3,7 @@ export const OVERLAY_REVISION = /* BUILD_REVISION */ 0;
 export const BACKGROUND_KEY = "haMonitorBackgroundDiagnosticV1";
 export const DIAGNOSTIC_KEY = "haMonitorDiagnosticV1";
 export type Source = "background" | "manual";
-const rejectionCodes = ["invalid_frame", "invalid_report", "report_fields_mismatch", "unsupported_schema", "legacy_store_set", "store_set_mismatch", "invalid_timestamp", "invalid_count", "invalid_store", "invalid_status", "invalid_history", "invalid_confirmed_claims", "invalid_worker_revision", "write_failed", "unexpected_caller", "host_error"] as const;
+const rejectionCodes = ["invalid_frame", "invalid_report", "report_fields_mismatch", "unsupported_schema", "legacy_store_set", "store_set_mismatch", "invalid_timestamp", "invalid_count", "invalid_store", "invalid_status", "invalid_history", "invalid_confirmed_claims", "invalid_worker_revision", "invalid_upgrade_check", "write_failed", "unexpected_caller", "host_error"] as const;
 type Rejection = typeof rejectionCodes[number];
 export type Code = "accepted" | "disabled" | "permission_missing" | "preference_error" | "permission_error" | "snapshot_error" | "native_unreachable" | "native_rejected" | Rejection;
 export type Diagnostic = {source: Source; attemptedAt: string; code: Code; scheduleAvailable: boolean; overlayRevision?: number};
@@ -42,3 +42,18 @@ export async function diagnose(steps: {
     return {source, attemptedAt, code, scheduleAvailable};
 }
 
+
+export const UPGRADE_KEY = "haMonitorUpgradeOutcomeV1";
+export const upgradeResults = ["already_current", "refresh_requested", "already_attempted", "claim_in_progress", "error"] as const;
+export type UpgradeOutcome = {version: string; result: typeof upgradeResults[number]; checkedAt: string};
+// Exclude previous releases and unexpected local data. Send only these three fields.
+export function upgradeOutcome(value: unknown, version: string): UpgradeOutcome | null {
+    if (!value || typeof value !== "object") return null;
+    const row = value as Partial<UpgradeOutcome>;
+    if (row.version !== version || !/^\d{1,5}(\.\d{1,5}){3}$/.test(version) ||
+        version.split(".").some(x => Number(x) > 65535) ||
+        !upgradeResults.includes(row.result as UpgradeOutcome["result"]) ||
+        typeof row.checkedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(row.checkedAt) ||
+        row.checkedAt.startsWith("0000-") || !Number.isFinite(Date.parse(row.checkedAt)) || new Date(row.checkedAt).toISOString() !== row.checkedAt) return null;
+    return {version, result: row.result!, checkedAt: row.checkedAt};
+}

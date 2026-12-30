@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {diagnose, acknowledgement} from './diagnostics.ts';
+import {diagnose, acknowledgement, upgradeOutcome} from './diagnostics.ts';
 const stages = {enabled: async () => true, permission: async () => true, snapshot: async () => ({}), send: async () => ({accepted:true})};
 const test = async (override, code) => {
   const result = await diagnose({...stages, ...override}, 'manual');
@@ -24,3 +24,9 @@ await test({enabled:async()=>++reads===1,send:fail},'disabled');
 assert.equal(acknowledgement({accepted:'true'}),'native_rejected');
 console.log('Diagnostic checks passed');
 
+
+const outcome = {version:"4.4.1.15", result:"refresh_requested", checkedAt:"2026-12-30T19:00:00.000Z"};
+assert.deepEqual(upgradeOutcome({...outcome, private:"PRIVATE"},outcome.version),outcome);
+for (const value of [null, {...outcome,version:"4.4.1.14"}, {...outcome,result:"PRIVATE"}, {...outcome,checkedAt:"2026-02-30T19:00:00.000Z"}, {...outcome,checkedAt:"PRIVATE"}]) {
+  assert.equal(upgradeOutcome(value,outcome.version),null);
+}

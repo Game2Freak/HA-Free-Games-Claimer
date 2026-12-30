@@ -278,7 +278,7 @@ class ClaimBatch:
                 "reported_at": report["reportedAt"], "claims": claims[:10]}
 
 
-def worker_status(report):
+def worker_status(report, upstream=None):
     revision = report.get("workerRevision")
     if "workerRevision" not in report:
         status = "legacy_report"
@@ -288,8 +288,16 @@ def worker_status(report):
         status = "outdated"
     else:
         status = "current"
+    upgrade = report.get("upgradeCheck") or {}
+    # Do not present a previous bundled revision's outcome as the current upgrade.
+    if upstream is None:
+        upstream = installed_extension_version()
+    if upgrade.get("version") != f"{upstream}.{OVERLAY_REVISION}":
+        upgrade = {}
     return status, {"expected_revision": OVERLAY_REVISION, "background_revision": revision,
-                    "report_source": report.get("reportSource")}
+                    "report_source": report.get("reportSource"),
+                    "upgrade_result": upgrade.get("result"), "upgrade_checked_at": upgrade.get("checkedAt"),
+                    "upgrade_bundle": upgrade.get("version")}
 
 
 def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None):

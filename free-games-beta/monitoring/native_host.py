@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import struct
 import sys
@@ -45,7 +46,23 @@ def validate(value):
         expected.append("confirmedClaims")
     if isinstance(value, dict) and ("workerRevision" in value or "reportSource" in value):
         expected.extend(["workerRevision", "reportSource"])
+    if isinstance(value, dict) and "upgradeCheck" in value:
+        expected.append("upgradeCheck")
     fields(value, expected)
+    if "upgradeCheck" in value:
+        check = value["upgradeCheck"]
+        fields(check, ["version", "result", "checkedAt"], "invalid_upgrade_check")
+        version = check["version"]
+        if (not isinstance(version, str) or not re.fullmatch(r"[0-9]{1,5}(\.[0-9]{1,5}){3}", version)
+                or any(int(part) > 65535 for part in version.split("."))
+                or check["result"] not in ("already_current", "refresh_requested", "already_attempted", "claim_in_progress", "error")):
+            raise ReportValidationError("invalid_upgrade_check")
+        try:
+            if not isinstance(check["checkedAt"], str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z", check["checkedAt"]):
+                raise ReportValidationError("invalid_upgrade_check")
+            stamp(check["checkedAt"], False)
+        except ReportValidationError:
+            raise ReportValidationError("invalid_upgrade_check") from None
     if "workerRevision" in value:
         revision = value["workerRevision"]
         if (value["reportSource"] not in ("background", "manual")

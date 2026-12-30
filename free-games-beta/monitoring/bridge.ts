@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {browser} from "wxt/browser";
 import {KEY, KEYS, snapshot} from "./haSnapshot";
-import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, diagnose, type Diagnostic, type Source} from "./haDiagnostics";
+import {DIAGNOSTIC_KEY, BACKGROUND_KEY, OVERLAY_REVISION, UPGRADE_KEY, upgradeOutcome, diagnose, type Diagnostic, type Source} from "./haDiagnostics";
 import {ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM} from "@/entrypoints/utils/scheduling.ts";
 const HOST = "org.hafreegames.monitor";
 const ALARM = "ha-monitor-snapshot-v1";
@@ -16,7 +16,7 @@ export async function runReport(source: Source): Promise<Diagnostic> {
         enabled: preference,
         permission,
         snapshot: async () => {
-            const stored = await browser.storage.local.get([...KEYS, BACKGROUND_KEY]);
+            const stored = await browser.storage.local.get([...KEYS, BACKGROUND_KEY, UPGRADE_KEY]);
             let next: number | undefined;
             try {
                 const alarms = await Promise.all([ALARM_NAME, FIRST_CLAIM_ALARM, OFFLINE_RETRY_ALARM, EPIC_UNLOCK_ALARM].map(name => browser.alarms.get(name)));
@@ -28,8 +28,9 @@ export async function runReport(source: Source): Promise<Diagnostic> {
                 prior?.source === "background" && age >= 0 && age <= 180000 &&
                 typeof prior.overlayRevision === "number" && Number.isInteger(prior.overlayRevision) &&
                 prior.overlayRevision >= 1 && prior.overlayRevision <= 65535 ? prior.overlayRevision : null;
+            const upgrade = upgradeOutcome(stored[UPGRADE_KEY], browser.runtime.getManifest().version);
             return {...snapshot(stored, new Date().toISOString(), next === undefined ? null : new Date(next).toISOString()),
-                reportSource: source, workerRevision: revision};
+                reportSource: source, workerRevision: revision, ...(upgrade ? {upgradeCheck: upgrade} : {})};
         },
         send: payload => browser.runtime.sendNativeMessage(HOST, payload),
     }, source);
