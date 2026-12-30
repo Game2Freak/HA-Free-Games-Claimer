@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.19 (candidate, not released)
+## 0.2.0-beta.19
 
 - Report check alarm overdue after 30 minutes and observed scheduled runs active an hour; distinguish missing alarm, uncertain worker, disabled stores and a check already recorded after its alarm. No new check is started.
 - Add 30-day recorded store outcome counts, OK percentage (excluding not-free outcomes) and consecutive attention results; alert after two. Only explicit completed run outcomes count.

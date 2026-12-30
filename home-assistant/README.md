@@ -90,7 +90,7 @@ The two fresh increasing-timestamp triggers do not replay old notifications afte
 Two new observed-confirmation count sensors: `sensor.free_games_beta_history_day` and `sensor.free_games_beta_history_week`, with per-store attributes and UTC day/Monday-start week. Existing historical month and total remain unchanged. The separate `sensor.free_games_beta_run_history_total` carries cumulative/period outcome counts and latest 20 observed scheduled-run summaries; `sensor.free_games_beta_run_history_status` reports storage readiness. Do not equate start-only with a failed or ongoing run or sum per-run observed detail counts as exact total claims. All are optional display entities; no blueprint re-import or live dashboard change is required.
 
 
-## Beta.19 candidate: schedule and reliability (not released)
+## Beta.19: schedule and reliability
 
 New optional sensors: `sensor.free_games_beta_schedule_status` and `sensor.free_games_beta_<store>_reliability` (epic, steam, gog, indiegala, prime, fab). Schedule status is read-only; overdue means the reported next alarm is at least 30 minutes past due, not proof a claim was missed. A recorded scheduled run active for one hour is running_long. Store reliability uses only explicit observed results over 30 days; attention means at least two consecutive recorded results needing attention. No data is not a 0% success rate. Existing total history gains latest_by_store. See add-on DOCS for attributes and limitations.
 
