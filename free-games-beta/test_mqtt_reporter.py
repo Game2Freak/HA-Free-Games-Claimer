@@ -2,12 +2,12 @@
 import json
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
-from mqtt_reporter import fresh_report, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor
+from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
 def report(age=0):
     return {"schema": 1, "reportedAt": (NOW-timedelta(seconds=age)).isoformat(timespec="seconds"),
             "lastCheckAt": None, "nextCheckAt": None, "confirmedCount": 2, "libraryHistory": [],
@@ -32,9 +32,45 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 27)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 27)
+        self.assertEqual(len(configs), 28)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 28)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
+        rows = {p["default_entity_id"]: p for _, p in configs}
+        for key in ("reporting_status","extension_version","upstream_version","extension_update"):
+            self.assertNotIn("availability_topic", rows["sensor.free_games_beta_"+key])
+        for key in ("heartbeat","confirmed_count","epic_claim","fab_login"):
+            self.assertEqual(rows["sensor.free_games_beta_"+key]["availability_topic"],"free_games_beta/test/availability")
+        self.assertEqual(rows["sensor.free_games_beta_reporting_status"]["entity_category"],"diagnostic")
+    def test_diagnostic_status_and_feed_isolation(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"report.json"
+            monitor = Mock()
+            monitor.values.return_value = {"extension_version":"4.4.1","upstream_version":"4.4.0","extension_update":"current"}
+            cases = [(None,"missing"),(report(180),"healthy"),(report(181),"stale"),
+                     (report(-15),"healthy"),(report(-16),"clock_skew"),({"PRIVATE":"secret"},"invalid"),(report(),"healthy")]
+            for contents, expected in cases:
+                if contents is None:
+                    p.unlink(missing_ok=True)
+                else:
+                    p.write_text(json.dumps(contents))
+                self.assertEqual(inspect_report(p, NOW)[1],expected)
+                with patch("mqtt_reporter.publish") as send:
+                    self.assertEqual(publish_cycle(Mock(),"root",monitor,p,NOW),expected)
+                    messages = {call.args[1]:call.args[2] for call in send.call_args_list}
+                    self.assertEqual(messages["root/reporting_status"],expected)
+                    self.assertEqual(messages["root/extension_version"],"4.4.1")
+                    self.assertEqual(messages["root/availability"],"online" if expected=="healthy" else "offline")
+                    self.assertEqual("root/confirmed_count" in messages,expected=="healthy")
+                    self.assertEqual("root/recent_games_attributes" in messages,expected=="healthy")
+                    self.assertNotIn("PRIVATE",str(messages))
+                    self.assertNotIn("secret",str(messages))
+                    self.assertFalse(send.call_args_list[-2].kwargs.get("retain",False))
+                    self.assertTrue(send.call_args_list[-1].kwargs.get("retain",False))
+            p.write_bytes(b"x"*262145)
+            self.assertEqual(inspect_report(p, NOW)[1],"invalid")
+            with patch.object(Path,"open", side_effect=PermissionError("PRIVATE")):
+                self.assertEqual(inspect_report(p,NOW),(None,"read_error",None))
+
     def test_states(self):
         values, attrs = states(report())
         self.assertEqual(values["epic_login"], "signed_in")
@@ -82,4 +118,5 @@ class ReporterTests(unittest.TestCase):
             self.assertEqual(monitor.values(21600)["extension_update"], "unknown")
             self.assertEqual(monitor.values(21601)["extension_update"], "unknown")
             self.assertEqual(fetch.call_count, 2)
+
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.11 (candidate; not activated)
+
+- Add a diagnostic reporting-status sensor that stays useful when the extension snapshot is missing, stale, invalid or has a clock discrepancy. It exposes only a validated report timestamp and the freshness limit. No raw reports or account details.
+- Publish extension version and upstream update metadata independently of the extension feed, with the existing 90-second expiry if the MQTT publisher stops. Keep the existing heartbeat, store states, confirmed count, discovery IDs, last will and notification triggers unchanged.
+- Keep upstream 4.4.1, increment bundled version to 4.4.1.11, and retain profile, permission and configuration settings. Add regression tests for feed failures, recovery and isolation of invalid/stale data.
+
 ## 0.2.0-beta.10
 
 - Give the bundled Chromium extension a unique four-part version (4.4.1.10), while retaining the upstream version 4.4.1 for display and update comparisons, the same public key/extension ID, permissions and profile. This is intended to avoid stale background workers after upgrades; real Raspberry Pi upgrade testing is still required.
@@ -66,6 +72,7 @@
 - Separate beta profile and administrative Ingress dashboard.
 - Pinned upstream extension with optional local reporting.
 - Live native messaging and Home Assistant installation require testing.
+
 
 
 

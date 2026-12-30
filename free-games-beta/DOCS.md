@@ -158,3 +158,24 @@ The popup now records the latest automatic attempt separately from manual tests,
 Beta.9 live test on 30 December 2026: manual report succeeded, automatic reports were rejected approximately once a minute. Reloading the existing extension restored three consecutive reports (09:56:14, 09:57:14 and 09:58:14 GMT). A stale background worker is a plausible cause, not proven. The new versioning is intended to avoid that problem; verify a real upgrade without manually reloading.
 
 Before installing beta.10, take a Home Assistant backup of beta including its data. After upgrade, leave the extension alone for three minutes and confirm the last report updates each minute, the background revision is 10, and game-store sessions and confirmed count remain intact. If necessary restore the beta.9 backup including data; do not uninstall and delete the profile. Rollback to a lower Chromium extension version has not been tested without a backup.
+
+
+## Independent monitoring diagnostics (beta.11 candidate)
+
+When the optional add-on MQTT reporting option is enabled, the new `sensor.free_games_beta_reporting_status` is independent of the validated extension feed:
+
+| Status | Meaning |
+|---|---|
+| healthy | Fresh, validated extension snapshot available |
+| missing | No validated snapshot is present; the extension may be disabled, starting, or its report may have been rejected; consult add-on logs and extension diagnostics |
+| stale | Last valid snapshot is older than 180 seconds |
+| invalid | Local snapshot failed validation or size limits |
+| clock_skew | Snapshot timestamp is more than 15 seconds in the future |
+| read_error | Snapshot could not be read |
+| unavailable | MQTT state has expired or Home Assistant lost the MQTT connection |
+
+The attributes are the validated `last_reported_at` timestamp (null when unavailable) and `freshness_limit_seconds`. The status and version metadata publish without retained state every publisher cycle and expire after 90 seconds if publishing stops. No game titles or raw errors appear in the diagnostic attributes. A live status does not prove authentication or a claim. The existing heartbeat still becomes unavailable when the feed is not fresh; all existing login/claim/notification logic is unchanged.
+
+Installed extension version and latest published upstream release metadata remain visible while the optional MQTT publisher is running even if the extension feed is missing. The latest published upstream release can legitimately be older than the pinned upstream commit; a bundled 4.4.1 version and published release 4.4.0 do not indicate an update is required. To disable all MQTT telemetry, turn off the add-on MQTT option and restart; disabling the extension reporting switch alone still allows non-personal publisher/version diagnostics.
+
+No additional configuration option or blueprint re-import is required. After installing, find the diagnostic sensor on the existing Free Games Beta MQTT device and verify healthy automatic reports. Do not force a failure on your live system solely to test it; synthetic tests cover stale, missing, invalid and recovery scenarios. Roll back using a pre-upgrade backup, as documented above.

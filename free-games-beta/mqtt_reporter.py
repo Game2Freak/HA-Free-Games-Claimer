@@ -16,6 +16,8 @@ from native_host import validate
 
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 FRESH_SECONDS = 180
+# These values describe the publisher itself, not the extension feed.
+INDEPENDENT = {"reporting_status", "extension_version", "upstream_version", "extension_update"}
 TOPIC = "free_games_beta"
 STORES = ("epic", "steam", "gog", "indiegala", "prime", "fab")
 LABELS = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG",
@@ -96,23 +98,39 @@ def stop(*_):
     STOP = True
 
 
-def fresh_report(path=REPORT, now=None):
+def inspect_report(path=REPORT, now=None):
+    """Return a fresh report (only if valid), a safe status and a validated timestamp."""
     try:
         with path.open("rb") as stream:
             data = stream.read(262145)
+    except FileNotFoundError:
+        return None, "missing", None
+    except OSError:
+        return None, "read_error", None
+    try:
         if len(data) > 262144:
-            return None
+            return None, "invalid", None
         report = validate(json.loads(data))
         reported = datetime.fromisoformat(report["reportedAt"].replace("Z", "+00:00"))
         age = ((now or datetime.now(timezone.utc)) - reported).total_seconds()
-        return report if -15 <= age <= FRESH_SECONDS else None
-    except (OSError, ValueError, TypeError, OverflowError):
-        return None
+    except (ValueError, TypeError, OverflowError):
+        return None, "invalid", None
+    stamp = report["reportedAt"]
+    if age < -15:
+        return None, "clock_skew", stamp
+    if age > FRESH_SECONDS:
+        return None, "stale", stamp
+    return report, "healthy", stamp
+
+
+def fresh_report(path=REPORT, now=None):
+    return inspect_report(path, now)[0]
 
 
 def definitions():
     result = {
         "heartbeat": ("Heartbeat", "mdi:heart-pulse", None),
+        "reporting_status": ("Reporting status", "mdi:connection", None),
         "extension_version": ("Extension version", "mdi:puzzle", None),
         "upstream_version": ("Latest upstream version", "mdi:source-branch", None),
         "extension_update": ("Extension update", "mdi:update", None),
@@ -136,11 +154,18 @@ def discovery(node):
             "name": name, "unique_id": f"{node}_{key}",
             "default_entity_id": f"sensor.free_games_beta_{key}",
             "state_topic": f"{root}/{key}",
-            "availability_topic": f"{root}/availability",
             "expire_after": 90, "icon": icon,
             "device": {"identifiers": [node], "name": "Free Games Beta",
                        "manufacturer": "Game2Freak", "model": "Free Games Browser (Beta)"},
         }
+        # Independent publisher metadata stays visible during extension feed loss.
+        # Its unretained messages and expire_after still mark it unavailable if
+        # the publisher stops. Preserve the existing feed LWT for all other sensors.
+        if key not in INDEPENDENT:
+            payload["availability_topic"] = f"{root}/availability"
+        if key == "reporting_status":
+            payload["entity_category"] = "diagnostic"
+            payload["json_attributes_topic"] = f"{root}/reporting_status_attributes"
         if device_class:
             payload["device_class"] = device_class
         if key == "recent_games":
@@ -210,6 +235,26 @@ def publish(client, topic, payload, retain=False):
         raise ConnectionError("MQTT publish timed out")
 
 
+def publish_cycle(client, root, release_monitor, path=REPORT, now=None):
+    report, status, stamp = inspect_report(path, now)
+    # Metadata remains available when the report is missing, invalid or stale.
+    # Never recover or publish store data from a rejected snapshot.
+    for key, value in release_monitor.values().items():
+        publish(client, f"{root}/{key}", "None" if value is None else str(value))
+    publish(client, f"{root}/reporting_status", status)
+    publish(client, f"{root}/reporting_status_attributes", {
+        "last_reported_at": stamp, "freshness_limit_seconds": FRESH_SECONDS})
+    if report is not None:
+        values, attrs = states(report)
+        for key, value in values.items():
+            publish(client, f"{root}/{key}", "None" if value is None else str(value))
+        publish(client, f"{root}/recent_games_attributes", attrs)
+    # Keep existing availability topic and semantics for all feed-dependent
+    # sensors and notifications. The broker's last will is unchanged.
+    publish(client, f"{root}/availability", "online" if report is not None else "offline", retain=True)
+    return status
+
+
 def run_session(node, release_monitor=None):
     release_monitor = release_monitor or ReleaseMonitor()
     broker = service()
@@ -237,18 +282,10 @@ def run_session(node, release_monitor=None):
                 for topic, payload in discovery(node):
                     publish(client, topic, payload, retain=True)
                 next_discovery = time.monotonic() + 120
-            report = fresh_report()
-            if report is not None:
-                values, attrs = states(report)
-                values.update(release_monitor.values())
-                for key, value in values.items():
-                    publish(client, f"{root}/{key}", "None" if value is None else str(value))
-                publish(client, f"{root}/recent_games_attributes", attrs)
-            feed_state = "online" if report is not None else "offline"
-            publish(client, f"{root}/availability", feed_state, retain=True)
-            if feed_state != last_feed_state:
-                print("MQTT monitoring feed: " + ("online (fresh snapshot published)" if report is not None else "offline (snapshot missing, invalid or stale)"), flush=True)
-                last_feed_state = feed_state
+            status = publish_cycle(client, root, release_monitor)
+            if status != last_feed_state:
+                print("MQTT monitoring feed: " + ("online (fresh snapshot published)" if status == "healthy" else "offline (" + status + ")"), flush=True)
+                last_feed_state = status
             for _ in range(15):
                 if STOP or not client.is_connected():
                     break
@@ -281,6 +318,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

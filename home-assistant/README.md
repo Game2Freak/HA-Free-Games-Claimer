@@ -42,3 +42,15 @@ Add the notification automation entities created above to the same dashboard as 
 | Check completed | Last-check timestamp advances |
 
 A successful automation trace does not independently verify phone delivery. Choose your actual Companion app device in each automation. For beta.8 existing blueprint categories, MQTT IDs and automation switches do not change. Re-import the existing blueprint from its original URL (or use the existing blueprint update/re-import option), then reload automations. Do not create duplicate automations. Verify the existing login, check and claim error automation triggers include their matching Fab sensor. Existing phone selections and enabled states should be preserved; check them after the re-import.
+
+
+## Beta.11 candidate diagnostic entity
+
+After beta.11 is installed and MQTT discovery has run, the new diagnostic entity can be added to the existing card:
+
+```yaml
+- entity: sensor.free_games_beta_reporting_status
+  name: Reporting status
+```
+
+The diagnostic status remains available when the publisher is running but the extension snapshot is missing or stale; its last_reported_at attribute is only a validated timestamp. Existing heartbeat, store entities, confirmed claims and notification automations retain their original state/availability semantics. Extension version and update metadata now publish independently of the feed. No blueprint re-import is required for this change. Lovelace design changes are handled in the separate dashboard project.

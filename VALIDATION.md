@@ -74,3 +74,10 @@ CI: beta image validation run 52726980009 and repository validation run 52726979
 ### Beta.10 live upgrade observation — 30 December 2026
 
 User reported the update was working. Home Assistant confirmed installed beta.10, stable 0.1.4 unchanged, upstream version sensor 4.4.1, and confirmed count 3. Chromium started at 10:23:24 GMT; the add-on reported a fresh snapshot at 10:23:25 and MQTT reported online at 10:23:27. At 10:37:03, the heartbeat was healthy and last_report was 10:36:14. No monitoring rejection was recorded in the queried startup-to-observation log window. Epic, Steam, GOG, IndieGala and Prime reported signed_in; Fab remained unknown. This supports successful recovery on the actual Raspberry Pi; absence of manual reload was not independently verified. Longer soak testing, actual new claims, Fab authentication, and backup rollback remain outstanding. No promotion to stable yet.
+
+
+## Beta.11 independent diagnostics candidate (30 December 2026)
+
+Beta.10 remained healthy at 10:40 GMT, confirmed count 3 and reported upstream 4.4.1. Upstream repository package version is 4.4.1; Home Assistant's latest published upstream release sensor reports 4.4.0. Do not treat the difference as an update or change the pinned upstream revision.
+
+New synthetic MQTT publishing tests cover missing, stale, oversized, malformed, future-timestamp and readable fresh snapshots, including independent version metadata and no publishing of rejected store data. Existing availability/discovery IDs and notification triggers remain unchanged. Local tests used a stub Paho import and mocked publication (Paho not installed locally); native image CI must also run the tests with real Paho installed. Native images and public pulls must pass before activation. Leave beta.10 installed for the planned soak test; do not advertise beta.11 until user requests activation. Live upgrade/rollback and next automatic claim remain outstanding.
