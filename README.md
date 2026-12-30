@@ -21,7 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
-- Beta.11 candidate: independent MQTT feed diagnostics and version metadata, with existing monitoring notifications preserved.
+- Beta.11: independent MQTT feed diagnostics and version metadata, with existing monitoring notifications preserved.
 - Beta.10: distinguish bundled Chromium versions from upstream release versions, with background revision and schema diagnostics.
 - Beta.9: in-extension reporting test and privacy-safe diagnostic results; clearer add-on/MQTT monitoring logs.
 - Beta: optional MQTT discovery, extension-versus-upstream version information and update alerts; prebuilt container images for ARM64 and AMD64.

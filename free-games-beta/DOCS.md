@@ -160,7 +160,7 @@ Beta.9 live test on 30 December 2026: manual report succeeded, automatic reports
 Before installing beta.10, take a Home Assistant backup of beta including its data. After upgrade, leave the extension alone for three minutes and confirm the last report updates each minute, the background revision is 10, and game-store sessions and confirmed count remain intact. If necessary restore the beta.9 backup including data; do not uninstall and delete the profile. Rollback to a lower Chromium extension version has not been tested without a backup.
 
 
-## Independent monitoring diagnostics (beta.11 candidate)
+## Independent monitoring diagnostics (beta.11)
 
 When the optional add-on MQTT reporting option is enabled, the new `sensor.free_games_beta_reporting_status` is independent of the validated extension feed:
 
