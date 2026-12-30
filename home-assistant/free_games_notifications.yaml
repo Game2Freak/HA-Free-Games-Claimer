@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 blueprint:
   name: Free Games Browser - iPhone alerts
-  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds optional scheduled-run start and summary alerts.
+  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds scheduled-run alerts; beta.19 adds optional schedule and store reliability alerts.
   domain: automation
   input:
     phone:
@@ -37,6 +37,12 @@ blueprint:
               value: run_started
             - label: Scheduled check finished (summary)
               value: run_finished
+            - label: Reported check alarm overdue
+              value: overdue
+            - label: Scheduled run taking too long
+              value: long_run
+            - label: Repeated store problems
+              value: reliability
             - label: Extension background needs attention
               value: worker_attention
           mode: dropdown
@@ -131,6 +137,27 @@ trigger:
     entity_id: sensor.free_games_beta_scheduled_run_finished
     to: null
     id: run_finished
+  - platform: state
+    entity_id: sensor.free_games_beta_schedule_status
+    to: overdue
+    for: "00:02:00"
+    id: overdue
+  - platform: state
+    entity_id: sensor.free_games_beta_schedule_status
+    to: running_long
+    for: "00:02:00"
+    id: long_run
+  - platform: state
+    entity_id:
+      - sensor.free_games_beta_epic_reliability
+      - sensor.free_games_beta_steam_reliability
+      - sensor.free_games_beta_gog_reliability
+      - sensor.free_games_beta_indiegala_reliability
+      - sensor.free_games_beta_prime_reliability
+      - sensor.free_games_beta_fab_reliability
+    to: attention
+    for: "00:02:00"
+    id: reliability
 condition:
   - condition: template
     value_template: >-
@@ -147,6 +174,9 @@ condition:
         {% set previous = as_timestamp(before, none) %}
         {{ after is not none and -15 <= as_timestamp(now()) - after <= 195
            and (before == 'not_recorded' or (previous is not none and after > previous)) }}
+      {% elif category in ['overdue','long_run','reliability'] %}
+        {{ trigger.from_state is not none and trigger.to_state is not none
+           and trigger.from_state.state not in ['unknown','unavailable','None','disabled'] }}
       {% elif category == 'checked' %}
         {{ trigger.from_state is not none and trigger.to_state is not none
            and as_timestamp(trigger.from_state.state, none) is not none
@@ -221,6 +251,12 @@ action:
           The beta monitoring feed is healthy again.
         {% elif category == 'update' %}
           Free Game Claimer {{ states('sensor.free_games_beta_upstream_version') }} is available. Installed: {{ states('sensor.free_games_beta_extension_version') }}. A tested beta add-on update is required.
+        {% elif category == 'overdue' %}
+          A reported next-check alarm is at least 30 minutes overdue. Last reported alarm: {{ trigger.to_state.attributes.get('next_check_at') or 'unknown' }}. Check the beta extension schedule; this does not prove that a claim was missed.
+        {% elif category == 'long_run' %}
+          An observed scheduled run has been active for at least one hour. Open the beta desktop to check its progress.
+        {% elif category == 'reliability' %}
+          {{ trigger.to_state.name | replace('Free Games Beta ', '') | replace(' recorded reliability', '') }} has repeated observed problems ({{ trigger.to_state.attributes.get('attention_streak', 0) }} consecutive results needing attention). Latest result: {{ trigger.to_state.attributes.get('last_result', 'unknown') }}.
         {% elif category == 'worker_attention' %}
           Extension background needs attention. Expected revision {{ trigger.to_state.attributes.get('expected_revision', 'unknown') }}, reported {{ trigger.to_state.attributes.get('background_revision') or 'unknown' }}. Open Reporting diagnostics and refresh the existing extension without removing it.
         {% elif category == 'addon_update' %}

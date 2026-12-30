@@ -98,19 +98,57 @@ class ClaimHistory:
                           for store, title, at in db.execute(
                               "SELECT store,title,recorded_at FROM confirmations ORDER BY recorded_at DESC, sequence DESC LIMIT ?",
                               (RECENT_LIMIT,))]
+                latest_by_store = {}
+                for store in STORES:
+                    latest = db.execute("SELECT title,recorded_at FROM confirmations WHERE store=? ORDER BY recorded_at DESC, sequence DESC LIMIT 1", (store,)).fetchone()
+                    latest_by_store[store] = {"title": latest[0], "recorded_at": latest[1]} if latest else None
                 started = db.execute("SELECT value FROM history_meta WHERE key='started_at'").fetchone()[0]
                 first = db.execute("SELECT min(recorded_at) FROM confirmations").fetchone()[0]
             return {
                 "status": "ready" if "confirmedClaims" in report else "legacy_report",
                 "total": sum(totals.values()), "month": sum(monthly.values()),
                 "total_attributes": {"stores": totals, "recent": recent,
-                                     "tracking_started_at": started, "first_recorded_at": first},
+                                     "tracking_started_at": started, "first_recorded_at": first,
+                                     "latest_by_store": latest_by_store},
                 "month_attributes": {"stores": monthly, "month": month, "timezone": "UTC"},
                 "day": sum(periods["day"].values()), "week": sum(periods["week"].values()),
                 "day_attributes": {"stores": periods["day"], "date": bounds["day"][0], "timezone": "UTC"},
                 "week_attributes": {"stores": periods["week"], "week_start": bounds["week"][0],
                                     "week_end_exclusive": bounds["week"][1], "timezone": "UTC"},
             }
+
+
+ATTENTION_RESULTS = frozenset(("signed_out", "network", "changed", "captcha", "action", "unfinished"))
+RELIABILITY_DAYS = 30
+ATTENTION_STREAK = 2
+
+
+def store_reliability(db, now):
+    """Only explicit results in observed completed runs; never infer a failure from absence."""
+    cutoff = utc_stamp((now - timedelta(days=RELIABILITY_DAYS)).isoformat())
+    end = utc_stamp(now.isoformat())
+    result = {store: {"observations": 0, "ok": 0, "not_free": 0, "attention": 0,
+                      "attention_streak": 0, "last_result": None, "last_ended_at": None,
+                      "ok_percent": None} for store in STORES}
+    for ended, raw in db.execute(
+            "SELECT ended_at,stores_json FROM runs WHERE ended_at >= ? AND ended_at <= ? ORDER BY ended_at,started_at",
+            (cutoff,end)):
+        for row in json.loads(raw):
+            store, outcome = row["store"], row["result"]
+            if store not in result or outcome not in ATTENTION_RESULTS | {"ok","not_free"}:
+                continue
+            stats = result[store]
+            stats["observations"] += 1
+            bucket = "attention" if outcome in ATTENTION_RESULTS else outcome
+            stats[bucket] += 1
+            stats["attention_streak"] = stats["attention_streak"] + 1 if bucket == "attention" else 0
+            stats["last_result"], stats["last_ended_at"] = outcome, ended
+    for stats in result.values():
+        # A non-free result is neither a successful check nor a failure.
+        denominator = stats["ok"] + stats["attention"]
+        if denominator:
+            stats["ok_percent"] = round(100 * stats["ok"] / denominator, 1)
+    return result
 
 
 class RunHistory:
@@ -195,7 +233,8 @@ class RunHistory:
                               "SELECT started_at,ended_at,status,observed_claims,stores_json FROM runs ORDER BY started_at DESC LIMIT ?",
                               (RECENT_LIMIT,))]
                 tracking = db.execute("SELECT value FROM run_meta WHERE key='started_at'").fetchone()[0]
+                reliability = store_reliability(db, now)
             return {"status": "ready" if events is not None else "legacy_report",
-                    "total": all_counts["total"],
+                    "total": all_counts["total"], "reliability": reliability,
                     "attributes": {"counts": all_counts, "periods": periods, "timezone":"UTC",
                                    "recent":recent, "tracking_started_at":tracking}}
