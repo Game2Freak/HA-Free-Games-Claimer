@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 import paho.mqtt.client as mqtt
 from native_host import validate
 from prepare import OVERLAY_REVISION
-from claim_history import ClaimHistory
+from claim_history import ClaimHistory, RunHistory
 
 REPORT = Path("/usr/share/novnc/monitor-status.json")
 FRESH_SECONDS = 180
@@ -148,6 +148,10 @@ def definitions():
         "scheduled_run_finished": ("Scheduled run finished", "mdi:clock-check-outline", None),
         "history_total": ("Recorded claims total", "mdi:archive-outline", None),
         "history_month": ("Recorded claims this month", "mdi:calendar-month-outline", None),
+        "history_day": ("Recorded claims today", "mdi:calendar-today", None),
+        "history_week": ("Recorded claims this week", "mdi:calendar-week", None),
+        "run_history_status": ("Scheduled run history status", "mdi:database-check-outline", None),
+        "run_history_total": ("Recorded scheduled runs", "mdi:history", None),
     }
     for key, label in LABELS.items():
         for stage, icon in (("login", "mdi:account-check"), ("check", "mdi:check-circle-outline"),
@@ -172,7 +176,7 @@ def discovery(node):
         # the publisher stops. Preserve the existing feed LWT for all other sensors.
         if key not in INDEPENDENT:
             payload["availability_topic"] = f"{root}/availability"
-        if key in ("history_status", "worker_status"):
+        if key in ("history_status", "worker_status", "run_history_status"):
             payload["entity_category"] = "diagnostic"
         if key == "reporting_status":
             payload["entity_category"] = "diagnostic"
@@ -181,7 +185,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key in ("confirmed_count", "history_total", "history_month", "worker_status", "run_activity", "scheduled_run_finished") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
+        if key in ("confirmed_count", "history_total", "history_month", "history_day", "history_week", "run_history_total", "worker_status", "run_activity", "scheduled_run_finished") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -303,7 +307,7 @@ def worker_status(report, upstream=None):
                     "upgrade_bundle": upgrade.get("version")}
 
 
-def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None):
+def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None, run_history=None):
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
     # Never recover or publish store data from a rejected snapshot.
@@ -359,14 +363,23 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
                 history = None
             if history is None:
                 publish(client, f"{root}/history_status", "storage_error")
-                for key in ("history_total", "history_month"):
+                for key in ("history_total", "history_month", "history_day", "history_week"):
                     publish(client, f"{root}/{key}_attributes", {})
                     publish(client, f"{root}/{key}", "None")
             else:
                 publish(client, f"{root}/history_status", history["status"])
-                for key, field in (("history_total", "total"), ("history_month", "month")):
+                for key, field in (("history_total", "total"), ("history_month", "month"), ("history_day", "day"), ("history_week", "week")):
                     publish(client, f"{root}/{key}_attributes", history[f"{field}_attributes"])
                     publish(client, f"{root}/{key}", str(history[field]))
+        # Independent run history: failure cannot affect claim totals or the live feed.
+        if run_history is not None:
+            try:
+                runs = run_history.observe(report, now)
+            except Exception:
+                runs = None
+            publish(client, f"{root}/run_history_status", runs["status"] if runs else "storage_error")
+            publish(client, f"{root}/run_history_total_attributes", runs["attributes"] if runs else {})
+            publish(client, f"{root}/run_history_total", str(runs["total"]) if runs else "None")
     # Keep existing availability topic and semantics for all feed-dependent
     # sensors and notifications. The broker's last will is unchanged.
     publish(client, f"{root}/availability", "online" if report is not None else "offline", retain=True)
@@ -397,12 +410,13 @@ def run_session(node, release_monitor=None):
         last_feed_state = None
         claim_batch = ClaimBatch()
         claim_history = ClaimHistory()
+        run_history = RunHistory()
         while not STOP and client.is_connected():
             if time.monotonic() >= next_discovery:
                 for topic, payload in discovery(node):
                     publish(client, topic, payload, retain=True)
                 next_discovery = time.monotonic() + 120
-            status = publish_cycle(client, root, release_monitor, claim_batch=claim_batch, claim_history=claim_history)
+            status = publish_cycle(client, root, release_monitor, claim_batch=claim_batch, claim_history=claim_history, run_history=run_history)
             if status != last_feed_state:
                 print("MQTT monitoring feed: " + ("online (fresh snapshot published)" if status == "healthy" else "offline (" + status + ")"), flush=True)
                 last_feed_state = status

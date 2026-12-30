@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
-from claim_history import ClaimHistory
+from claim_history import ClaimHistory, RunHistory
 from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -33,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 35)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 35)
+        self.assertEqual(len(configs), 39)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 39)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -248,6 +248,35 @@ class ReporterTests(unittest.TestCase):
                     self.assertEqual(messages["root/confirmed_count"],"2")
                     topics=[call.args[1] for call in send.call_args_list]
                     self.assertLess(topics.index("root/scheduled_run_finished_attributes"),topics.index("root/scheduled_run_finished"))
+
+    def test_run_history_storage_isolation(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"status.json"
+            payload=dict(report(),runEvents={"lastStart":NOW.isoformat(timespec="milliseconds").replace("+00:00","Z"),"lastFinish":None})
+            path.write_text(json.dumps(payload))
+            monitor=Mock()
+            monitor.values.return_value={"extension_version":"4.4.1"}
+            claims=ClaimHistory(Path(d)/"claims.sqlite3")
+            runs=RunHistory(Path(d)/"runs.sqlite3")
+            with patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW,claim_history=claims,run_history=runs),"healthy")
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/run_history_total"],"1")
+                self.assertEqual(messages["root/history_day"],"0")
+                self.assertEqual(messages["root/history_week"],"0")
+            with patch.object(runs,"observe",side_effect=OSError("PRIVATE")),patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW,claim_history=claims,run_history=runs),"healthy")
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/run_history_status"],"storage_error")
+                self.assertEqual(messages["root/history_day"],"0")
+                self.assertEqual(messages["root/availability"],"online")
+                self.assertEqual(messages["root/confirmed_count"],"2")
+                self.assertNotIn("PRIVATE",str(messages))
+            with patch.object(claims,"observe",side_effect=OSError("PRIVATE")),patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW,claim_history=claims,run_history=runs),"healthy")
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/history_status"],"storage_error")
+                self.assertEqual(messages["root/run_history_total"],"1")
 
     def test_version_monitor(self):
         self.assertEqual(update_status("4.4.0", "4.4.1"), "available")

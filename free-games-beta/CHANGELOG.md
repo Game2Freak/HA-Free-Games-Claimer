@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.18 (candidate, not released)
+
+- Add daily and weekly observed confirmed-claim totals with per-store breakdowns alongside existing monthly/lifetime figures. UTC calendar day and Monday-start week; existing database schema/counters remain unchanged.
+- Persist observed scheduled run starts and finishes in a separate private SQLite database, deduplicated by start timestamp. Track start-only, finished and ended-with-error separately; no synthetic completion or missing-run backfill. Expose period counts and latest 20 run records, without duplicating title history.
+- Isolate storage failures in either database from each other, heartbeat and notifications. Add no new settings or blueprint categories. Bundled revision 4.4.1.18; upstream and stable unchanged.
+
 ## 0.2.0-beta.17
 
 - Observe existing scheduled background run entry and exit; store bounded opt-in start and finish records, including last observed result per store and confirmation-only details recorded in the run time window. A stopped worker has no invented finish. No scheduling, claim, authentication or store requests changed.
