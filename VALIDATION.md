@@ -270,3 +270,7 @@ At 16:58 GMT beta.22 installed; heartbeat/reporting healthy, background worker c
 ## Beta.23 upstream compatibility review candidate — 31 December 2026
 
 Add read-only review tool, tests and independent baseline/default-branch GitHub Actions jobs. No upstream pin, runtime logic, option, MQTT ID, profile or schema change; lock overlay revision 23. Advisory success is not approval of a different source. No publication or installation yet; retain beta.22 until release checks complete. Candidate native tests pending.
+
+### Beta.23 candidate validation
+
+PR #20 code commit `ce1ac0d2556263c400d8d8af962d515419e19850`. [Upstream review 53004281966](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53004281966) passed both jobs and nine regression tests. Both pinned and default-branch checkouts were 4.4.2 at a20f58e01d645cdda9babecbbba8e9b0a0c28664, with eight planned files and unchanged clean checkout. [Repository validation 53004281711](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53004281711), [PR checks 53004350862](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53004350862), and [native image validation 53004350827](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53004350827) passed ARM64 and AMD64. Record-only follow-up; no published image or activation. On explicit publication approval bump release workflow to .23 before merge, verify anonymous downloads, then advertise .23. No configuration or live changes.
