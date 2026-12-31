@@ -23,3 +23,6 @@ The extension is developed by [spin311 and contributors](https://github.com/spin
 Beta.19 adds reported check alarm health, long-running scheduled-check warnings, per-store recorded reliability over 30 days, and latest confirmed detail per store. Existing authentication, configuration, claim history and MQTT IDs are preserved. Optional new notification categories require re-importing the existing blueprint; see DOCS.md.
 
 Beta.20 adds a read-only health summary with per-store status groups and scoped diagnostic reasons, plus optional local storage error and no-next-alarm alerts. Existing telemetry and authentication stay unchanged. See DOCS.md.
+
+
+Beta.21 candidate (not released) tests upstream source version 4.4.2 at commit a20f58e01d645cdda9babecbbba8e9b0a0c28664, not a verified published store release. Chrome-only build; native messaging remains optional, the extension key and data paths stay unchanged. Beta.20 remains the advertised 4.4.1 release until validation and explicit publication.
