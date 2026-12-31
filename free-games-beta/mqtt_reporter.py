@@ -21,7 +21,7 @@ FRESH_SECONDS = 180
 SCHEDULE_GRACE_SECONDS = 30 * 60
 LONG_RUN_SECONDS = 60 * 60
 # These values describe the publisher itself, not the extension feed.
-INDEPENDENT = {"reporting_status", "extension_version", "upstream_version", "extension_update"}
+INDEPENDENT = {"reporting_status", "extension_version", "upstream_version", "extension_update", "health_summary"}
 TOPIC = "free_games_beta"
 STORES = ("epic", "steam", "gog", "indiegala", "prime", "fab")
 LABELS = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG",
@@ -155,6 +155,7 @@ def definitions():
         "run_history_status": ("Scheduled run history status", "mdi:database-check-outline", None),
         "run_history_total": ("Recorded scheduled runs", "mdi:history", None),
         "schedule_status": ("Check schedule status", "mdi:calendar-clock", None),
+        "health_summary": ("Health summary", "mdi:clipboard-pulse-outline", None),
     }
     for key, label in LABELS.items():
         result[f"{key}_reliability"] = (f"{label} recorded reliability", "mdi:chart-line", None)
@@ -180,7 +181,7 @@ def discovery(node):
         # the publisher stops. Preserve the existing feed LWT for all other sensors.
         if key not in INDEPENDENT:
             payload["availability_topic"] = f"{root}/availability"
-        if key in ("history_status", "worker_status", "run_history_status", "schedule_status"):
+        if key in ("history_status", "worker_status", "run_history_status", "schedule_status", "health_summary"):
             payload["entity_category"] = "diagnostic"
         if key == "reporting_status":
             payload["entity_category"] = "diagnostic"
@@ -189,7 +190,7 @@ def discovery(node):
             payload["device_class"] = device_class
         if key == "recent_games":
             payload["json_attributes_topic"] = f"{root}/recent_games_attributes"
-        if key in ("confirmed_count", "history_total", "history_month", "history_day", "history_week", "run_history_total", "worker_status", "run_activity", "scheduled_run_finished") or key == "schedule_status" or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim", "_reliability"))):
+        if key in ("confirmed_count", "history_total", "history_month", "history_day", "history_week", "run_history_total", "worker_status", "run_activity", "scheduled_run_finished") or key in ("schedule_status", "health_summary") or (key.rsplit("_", 1)[0] in STORES and key.endswith(("_check", "_claim", "_reliability"))):
             payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         yield f"homeassistant/sensor/{node}/{key}/config", payload
 
@@ -363,6 +364,60 @@ def reliability_state(report, runs, store):
     return ("attention" if stats["attention_streak"] >= ATTENTION_STREAK else "ready"), attrs
 
 
+def health_summary(report, feed, worker=None, schedule=None, claims=None, runs=None):
+    """Bounded overview, no stale report content, titles, URLs or account data."""
+    attrs = {"feed": feed, "worker": worker, "schedule": schedule,
+             "claim_history": claims, "run_history": runs, "stores": None, "reasons": []}
+    reasons = attrs["reasons"]
+    if report is None:
+        reasons.append("feed_" + feed)
+        return "feed_unavailable", attrs
+    groups = {"enabled": [], "disabled": [], "signed_in": [], "login_required": [],
+              "login_unknown": [], "check_ok": [], "check_error": [], "check_unknown": [],
+              "claim_error": [], "claim_unknown": []}
+    for store in STORES:
+        row = report["stores"][store]
+        if not row["enabled"]:
+            groups["disabled"].append(store)
+            continue
+        groups["enabled"].append(store)
+        login = row["login"]
+        groups["signed_in" if login == "signed_in" else "login_required" if login == "signed_out" else "login_unknown"].append(store)
+        check = row["check"]["state"]
+        groups["check_ok" if check == "ok" else "check_error" if check == "error" else "check_unknown"].append(store)
+        claim = row["claim"]["state"]
+        # No observed claim is normal, not a failure.
+        if claim != "ok":
+            groups["claim_error" if claim == "error" else "claim_unknown"].append(store)
+    attrs["stores"] = groups
+    for key in ("login_required", "check_error", "claim_error"):
+        if groups[key]:
+            reasons.append(key)
+    if worker != "current":
+        reasons.append("worker_" + (worker or "unknown"))
+    if schedule in ("overdue", "running_long", "no_alarm_reported"):
+        reasons.append("schedule_" + schedule)
+    for key, value in (("claim_history", claims), ("run_history", runs)):
+        if value == "storage_error":
+            reasons.append(key + "_storage_error")
+    if reasons:
+        return "attention", attrs
+    if not groups["enabled"]:
+        return "no_enabled_stores", attrs
+    for key in ("login_unknown","check_unknown"):
+        if groups[key]:
+            reasons.append(key)
+    if schedule in (None,"unknown","awaiting_schedule"):
+        reasons.append("schedule_" + (schedule or "unknown"))
+    if claims != "ready":
+        reasons.append("claim_history_" + (claims or "unknown"))
+    if runs != "ready":
+        reasons.append("run_history_" + (runs or "unknown"))
+    if reasons:
+        return "incomplete", attrs
+    return "healthy", attrs
+
+
 def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_batch=None, claim_history=None, run_history=None):
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
@@ -372,6 +427,7 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
     publish(client, f"{root}/reporting_status", status)
     publish(client, f"{root}/reporting_status_attributes", {
         "last_reported_at": stamp, "freshness_limit_seconds": FRESH_SECONDS})
+    worker = schedule = claim_status = run_status = None
     batch = claim_batch.update(report) if claim_batch is not None else ClaimBatch().update(report)
     if report is not None:
         values, attrs = states(report)
@@ -420,6 +476,7 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
             except Exception:
                 # Do not log paths, SQL errors, titles or report contents.
                 history = None
+            claim_status = history["status"] if history else "storage_error"
             if history is None:
                 publish(client, f"{root}/history_status", "storage_error")
                 for key in ("history_total", "history_month", "history_day", "history_week"):
@@ -436,13 +493,17 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
                 runs = run_history.observe(report, now)
             except Exception:
                 runs = None
-            publish(client, f"{root}/run_history_status", runs["status"] if runs else "storage_error")
+            run_status = runs["status"] if runs else "storage_error"
+            publish(client, f"{root}/run_history_status", run_status)
             publish(client, f"{root}/run_history_total_attributes", runs["attributes"] if runs else {})
             publish(client, f"{root}/run_history_total", str(runs["total"]) if runs else "None")
             for store in STORES:
                 state, stats = reliability_state(report, runs if worker == "current" else None, store)
                 publish(client, f"{root}/{store}_reliability_attributes", stats)
                 publish(client, f"{root}/{store}_reliability", state)
+    summary, summary_attrs = health_summary(report, status, worker, schedule, claim_status, run_status)
+    publish(client, f"{root}/health_summary_attributes", summary_attrs)
+    publish(client, f"{root}/health_summary", summary)
     # Keep existing availability topic and semantics for all feed-dependent
     # sensors and notifications. The broker's last will is unchanged.
     publish(client, f"{root}/availability", "online" if report is not None else "offline", retain=True)

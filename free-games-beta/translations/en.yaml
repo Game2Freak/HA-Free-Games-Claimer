@@ -4,7 +4,7 @@ configuration:
     description: On by default. On a changed bundled version, open a local upgrade check and refresh the extension once if its background worker is not current and no claim is marked in progress. No profile or sign-in data is cleared. Disable to skip the startup check. Save and restart to apply.
   mqtt_reporting:
     name: Home Assistant monitoring (MQTT)
-    description: Report browser health, store status (including Fab assets), confirmed game and asset claims (including titles and stores when known), store check/claim timestamps, local confirmed-claim and scheduled-run history, schedule health, recorded store reliability and extension versions to Home Assistant through MQTT. Requires a configured MQTT broker and integration, plus HA reporting enabled in the extension. Default off. Save and restart to apply.
+    description: Report browser health, store status (including Fab assets), confirmed game and asset claims (including titles and stores when known), store check/claim timestamps, local confirmed-claim and scheduled-run history, schedule health, consolidated diagnostics, recorded store reliability and extension versions to Home Assistant through MQTT. Requires a configured MQTT broker and integration, plus HA reporting enabled in the extension. Default off. Save and restart to apply.
   direct_vnc:
     name: Enable direct VNC access
     description: Allow a native VNC client to control the same desktop as the Web UI. Off by default. Requires a unique password and an unused host port in Network. Use only on a trusted LAN or VPN; VNC is not encrypted. Save and restart to apply.

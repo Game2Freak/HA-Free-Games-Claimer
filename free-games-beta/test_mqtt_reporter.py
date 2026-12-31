@@ -6,7 +6,7 @@ from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from claim_history import ClaimHistory, RunHistory
-from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status, schedule_status, reliability_state
+from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status, schedule_status, reliability_state, health_summary
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 def report(age=0):
@@ -33,8 +33,8 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 46)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 46)
+        self.assertEqual(len(configs), 47)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 47)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
         for key in ("reporting_status","extension_version","upstream_version","extension_update"):
@@ -365,3 +365,70 @@ class ScheduleTests(unittest.TestCase):
                 messages={call.args[1]:call.args[2] for call in send.call_args_list}
                 self.assertEqual(messages["root/epic_reliability"],"unknown")
                 self.assertEqual(messages["root/availability"],"online")
+
+class HealthSummaryTests(unittest.TestCase):
+    def test_ready_unknown_and_errors(self):
+        r=report()
+        state, attrs=health_summary(r,"healthy","current","waiting","ready","ready")
+        self.assertEqual(state,"healthy")
+        self.assertEqual(attrs["stores"]["claim_unknown"],["epic"])
+        self.assertEqual(attrs["stores"]["disabled"],list(STORES[1:]))
+        r["stores"]["epic"]["login"]="signed_out"
+        self.assertEqual(health_summary(r,"healthy","current","waiting","ready","ready")[1]["reasons"],["login_required"])
+        r["stores"]["epic"]["login"]="signed_in"
+        self.assertEqual(health_summary(r,"healthy","current","unknown","ready","ready")[0],"incomplete")
+        self.assertEqual(health_summary(r,"healthy","current","waiting","storage_error","ready")[0],"attention")
+        self.assertEqual(health_summary(r,"healthy","current","no_alarm_reported","ready","ready")[0],"attention")
+        r["stores"]["epic"]["enabled"]=False
+        self.assertEqual(health_summary(r,"healthy","current","no_enabled_stores","ready","ready")[0],"no_enabled_stores")
+        state, attrs=health_summary(None,"stale")
+        self.assertEqual(state,"feed_unavailable")
+        self.assertIsNone(attrs["stores"])
+        self.assertEqual(attrs["reasons"],["feed_stale"])
+
+    def test_discovery_offline_no_stale_content(self):
+        rows={p["default_entity_id"]:p for _,p in discovery("test")}
+        summary=rows["sensor.free_games_beta_health_summary"]
+        self.assertNotIn("availability_topic",summary)
+        self.assertEqual(summary["expire_after"],90)
+        self.assertEqual(summary["json_attributes_topic"],"free_games_beta/test/health_summary_attributes")
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"report.json"
+            stale=report(181)
+            stale["libraryHistory"]=[{"title":"PRIVATE","store":"epic","recordedAt":stale["reportedAt"]}]
+            path.write_text(json.dumps(stale))
+            monitor=Mock()
+            monitor.values.return_value={}
+            with patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW),"stale")
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/health_summary"],"feed_unavailable")
+                self.assertIsNone(messages["root/health_summary_attributes"]["stores"])
+                self.assertNotIn("PRIVATE",str(messages))
+                self.assertEqual(messages["root/availability"],"offline")
+
+    def test_live_summary_and_storage_failure(self):
+        from prepare import OVERLAY_REVISION
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"report.json"
+            data=dict(report(), reportSource="background", workerRevision=OVERLAY_REVISION,
+                      runActivity={"state":"idle","activeStores":[],"observedStores":[],"batch":None},
+                      runEvents={"lastStart":None,"lastFinish":None}, confirmedClaims=[],
+                      nextCheckAt=(NOW+timedelta(hours=1)).isoformat())
+            path.write_text(json.dumps(data))
+            monitor=Mock()
+            monitor.values.return_value={}
+            claims=ClaimHistory(Path(d)/"claims.sqlite3")
+            runs=RunHistory(Path(d)/"runs.sqlite3")
+            with patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(),"root",monitor,path,NOW,claim_history=claims,run_history=runs),"healthy")
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/health_summary"],"healthy")
+                self.assertEqual(messages["root/health_summary_attributes"]["claim_history"],"ready")
+            with patch.object(claims,"observe",side_effect=OSError("PRIVATE")),patch("mqtt_reporter.publish") as send:
+                publish_cycle(Mock(),"root",monitor,path,NOW,claim_history=claims,run_history=runs)
+                messages={call.args[1]:call.args[2] for call in send.call_args_list}
+                self.assertEqual(messages["root/health_summary"],"attention")
+                self.assertIn("claim_history_storage_error",messages["root/health_summary_attributes"]["reasons"])
+                self.assertEqual(messages["root/availability"],"online")
+                self.assertNotIn("PRIVATE",str(messages))

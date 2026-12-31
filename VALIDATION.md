@@ -209,3 +209,16 @@ PR #16 code commit `272604ba64a1973526f36bfa696e7b1a980556d7`: [Validate and bui
 ### Beta.19 publication — 30 December 2026
 
 PR #16 merged into beta-integration (`040718dc1ac44186b7a6ae927157a48472c44355`) after native validation. [Versioned publish 52850280932](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52850280932) passed candidate, ARM64/AMD64 image validation and manifest publication. [Anonymous native downloads 52850698834](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52850698834) both passed before activating config.yaml version 0.2.0-beta.19. Stable 0.1.4 unchanged; upstream 4.4.1 retained; new alerts require blueprint re-import only if wanted. No live installation or automation edits initiated. Actual scheduled run, claims, notifications and new sensor persistence still await live acceptance.
+
+
+### Beta.19 initial live upgrade — 30 December 2026
+
+User confirmed installation; HA verified installed beta.19, heartbeat healthy, current worker, six stores signed in/check OK, retained confirmed count 7, both history stores ready and zero recorded details/runs. New schedule status waiting and all six reliability sensors no_data, as expected before a recorded scheduled run. Next reported alarm 31 December 11:35:03 GMT. No genuine scheduled or notification delivery observed yet. Leave running to the next reported check; update may move that alarm. Stable unchanged.
+
+## Beta.20 candidate
+
+Consolidated privacy-bounded health summary (no stale data, no titles or raw errors), optional local database failure and sustained missing-alarm notification categories. Existing MQTT IDs, claim/extension scheduling logic, profile, settings, schemas, upstream pin and stable unchanged. Local 26 reporter/history unit tests (Paho stub, real SQLite), presentation, native diagnostic/snapshot/version and JS tests passed; native CI pending. No image publication or activation yet. Real scheduled check and optional mobile notifications still await live validation. Upstream 4.4.2 compatibility review remains separate; no migration of authentication data.
+
+### Beta.20 candidate native validation
+
+PR #17 code commit `e1a3ab1810c5ea04d850d57deb4eeca98348b53b`: [repository validation 52863662795](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52863662795) and [native validation 52863662707](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52863662707) passed both architectures. Candidate remains unpublished; live beta.19 should continue until its next actual scheduled check. Stable unchanged. No code changes in this record-only commit.

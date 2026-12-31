@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.20 (candidate, not released)
+
+- Add a compact independent health summary with explicit feed, background, schedule, database and enabled-store diagnostics; never expose stale store information.
+- Add optional local statistics database error and missing next-check alarm notifications, with debounce; no automatic retries.
+- Preserve all existing sensors, settings, profiles, data schemas and upstream pin.
+
 ## 0.2.0-beta.19
 
 - Report check alarm overdue after 30 minutes and observed scheduled runs active an hour; distinguish missing alarm, uncertain worker, disabled stores and a check already recorded after its alarm. No new check is started.
