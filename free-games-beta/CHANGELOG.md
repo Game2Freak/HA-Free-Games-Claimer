@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.22 (candidate, not released)
+## 0.2.0-beta.22
 
 - Consolidate the exact upstream commit, package version and overlay revision in one reviewed lock; reject mismatched source, release or Chromium bundle.
 - Share a source/manifest/identity/optional permission verifier across the build and publish workflow, remove duplicated upstream-version assertions, and reject a mismatched release revision before building.

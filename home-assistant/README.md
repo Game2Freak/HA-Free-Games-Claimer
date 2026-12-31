@@ -103,6 +103,6 @@ New optional entity `sensor.free_games_beta_health_summary` with state and group
 
 
 
-## Beta.22 candidate: source provenance (not released)
+## Beta.22: source provenance
 
 Existing `sensor.free_games_beta_extension_version` retains its state and ID; new attributes are pinned_source_version, pinned_source_commit, overlay_revision, expected_bundle_version and published_upstream_version. These are reviewed build metadata, not an assurance the loaded worker matches; use the existing worker status for that. No notification or Lovelace changes required.
