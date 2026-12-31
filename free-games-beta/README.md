@@ -1,6 +1,6 @@
 # Free Games Browser (Beta)
 
-A separate experimental Home Assistant add-on that runs a persistent Chromium desktop with the Free Game Claimer 4.4.1 extension by spin311 and contributors, pinned to a tested upstream revision.
+A separate experimental Home Assistant add-on that runs a persistent Chromium desktop with the Free Game Claimer 4.4.2 extension by spin311 and contributors, pinned to a tested upstream revision.
 
 - Open the desktop from Home Assistant on iPhone or computer using Ingress/noVNC.
 - Optional direct VNC on a trusted private network or VPN.
@@ -25,4 +25,4 @@ Beta.19 adds reported check alarm health, long-running scheduled-check warnings,
 Beta.20 adds a read-only health summary with per-store status groups and scoped diagnostic reasons, plus optional local storage error and no-next-alarm alerts. Existing telemetry and authentication stay unchanged. See DOCS.md.
 
 
-Beta.21 candidate (not released) tests upstream source version 4.4.2 at commit a20f58e01d645cdda9babecbbba8e9b0a0c28664, not a verified published store release. Chrome-only build; native messaging remains optional, the extension key and data paths stay unchanged. Beta.20 remains the advertised 4.4.1 release until validation and explicit publication.
+Beta.21 bundles upstream source version 4.4.2 at commit a20f58e01d645cdda9babecbbba8e9b0a0c28664, not a verified published store release. Chrome-only build; native messaging remains optional, the extension key and data paths stay unchanged. Beta.20 is retained as the previous 4.4.1 release for rollback using a backup.

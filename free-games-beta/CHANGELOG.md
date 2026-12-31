@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.21 (candidate, not released)
+## 0.2.0-beta.21
 
 - Test upstream source 4.4.2 at a20f58e01d645cdda9babecbbba8e9b0a0c28664 with the existing HA overlay.
 - Adapt the overlay to the reviewed browser-conditional optional permission shape; fail closed for unknown/ambiguous forms. No change to upstream store/authentication/schedule logic by the overlay.

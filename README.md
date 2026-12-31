@@ -7,7 +7,7 @@ An unofficial Home Assistant wrapper for the open-source [Free Game Claimer](htt
 | Channel | Repository URL | How the extension is installed |
 |---|---|---|
 | Stable | `https://github.com/Game2Freak/HA-Free-Games-Claimer` | Install the official browser extension manually; it updates independently. Supervisor builds the desktop image locally. |
-| Beta | `https://github.com/Game2Freak/HA-Free-Games-Claimer#beta-integration` | Prebuilt multi-architecture image with an upstream 4.4.1 pin and opt-in reporting overlay. |
+| Beta | `https://github.com/Game2Freak/HA-Free-Games-Claimer#beta-integration` | Prebuilt multi-architecture image with an upstream 4.4.2 source pin and opt-in reporting overlay. |
 
 In Home Assistant OS or a Supervisor-enabled installation, open Settings → Apps (Add-ons) → App store → Repositories. Add the appropriate URL and install the named app. Home Assistant Container and Core alone do not support add-ons. Use the **Free Games Browser (Beta)** entry from the beta repository; the stable channel is maintained on main. Do not enable claiming in both browsers simultaneously; their profiles are separate.
 
@@ -21,7 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
-- Beta.21 candidate (not released): upstream source 4.4.2 at an exact reviewed commit; Chrome-only HA overlay, unchanged extension identity and profile.
+- Beta.21: upstream source 4.4.2 at an exact reviewed commit; Chrome-only HA overlay, unchanged extension identity and profile.
 - Beta.20: consolidated health summary and optional storage/missing-alarm notifications.
 - Beta.19: read-only alarm/long-run diagnostics, 30-day observed per-store reliability, richer claim history and optional iPhone alerts.
 - Beta.18: UTC daily/weekly claim statistics and persistent observed scheduled-run history.
