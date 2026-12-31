@@ -100,3 +100,9 @@ Re-import the same blueprint source only if you want the new **Reported check al
 ## Beta.20: consolidated health
 
 New optional entity `sensor.free_games_beta_health_summary` with state and grouped diagnostic attributes. Use this for a compact status card; keep existing individual sensors and confirmed counters. No store data is shown by it during an invalid/stale feed. Optional blueprint categories **Local statistics storage error** and **No next-check alarm reported** may be added after re-import, without recreating existing automations. No Lovelace change made here.
+
+
+
+## Beta.22 candidate: source provenance (not released)
+
+Existing `sensor.free_games_beta_extension_version` retains its state and ID; new attributes are pinned_source_version, pinned_source_commit, overlay_revision, expected_bundle_version and published_upstream_version. These are reviewed build metadata, not an assurance the loaded worker matches; use the existing worker status for that. No notification or Lovelace changes required.

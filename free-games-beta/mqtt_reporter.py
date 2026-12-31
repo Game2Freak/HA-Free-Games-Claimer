@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 import paho.mqtt.client as mqtt
 from native_host import validate
 from prepare import OVERLAY_REVISION
+from upstream_lock import load_lock
 from claim_history import ClaimHistory, RunHistory, RELIABILITY_DAYS, ATTENTION_STREAK
 
 REPORT = Path("/usr/share/novnc/monitor-status.json")
@@ -183,6 +184,8 @@ def discovery(node):
             payload["availability_topic"] = f"{root}/availability"
         if key in ("history_status", "worker_status", "run_history_status", "schedule_status", "health_summary"):
             payload["entity_category"] = "diagnostic"
+        if key == "extension_version":
+            payload["json_attributes_topic"] = f"{root}/extension_version_attributes"
         if key == "reporting_status":
             payload["entity_category"] = "diagnostic"
             payload["json_attributes_topic"] = f"{root}/reporting_status_attributes"
@@ -422,7 +425,14 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
     report, status, stamp = inspect_report(path, now)
     # Metadata remains available when the report is missing, invalid or stale.
     # Never recover or publish store data from a rejected snapshot.
-    for key, value in release_monitor.values().items():
+    lock = load_lock()
+    release_values = release_monitor.values()
+    publish(client, f"{root}/extension_version_attributes", {
+        "pinned_source_version": lock["version"], "pinned_source_commit": lock["commit"],
+        "overlay_revision": lock["overlay_revision"],
+        "expected_bundle_version": f'{lock["version"]}.{lock["overlay_revision"]}',
+        "published_upstream_version": release_values.get("upstream_version")})
+    for key, value in release_values.items():
         publish(client, f"{root}/{key}", "None" if value is None else str(value))
     publish(client, f"{root}/reporting_status", status)
     publish(client, f"{root}/reporting_status_attributes", {
@@ -576,6 +586,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

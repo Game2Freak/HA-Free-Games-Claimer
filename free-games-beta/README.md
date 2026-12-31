@@ -26,3 +26,5 @@ Beta.20 adds a read-only health summary with per-store status groups and scoped 
 
 
 Beta.21 bundles upstream source version 4.4.2 at commit a20f58e01d645cdda9babecbbba8e9b0a0c28664, not a verified published store release. Chrome-only build; native messaging remains optional, the extension key and data paths stay unchanged. Beta.20 is retained as the previous 4.4.1 release for rollback using a backup.
+
+Beta.22 candidate (not released) centralises the reviewed upstream pin and reporting revision in monitoring/upstream-lock.json, verifies the source and bundled manifest in both native CI and release builds, and adds source provenance attributes to the existing extension version sensor. No store logic, profile or notification changes.

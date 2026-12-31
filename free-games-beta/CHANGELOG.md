@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.22 (candidate, not released)
+
+- Consolidate the exact upstream commit, package version and overlay revision in one reviewed lock; reject mismatched source, release or Chromium bundle.
+- Share a source/manifest/identity/optional permission verifier across the build and publish workflow, remove duplicated upstream-version assertions, and reject a mismatched release revision before building.
+- Expose expected source provenance in existing extension version sensor attributes; preserve upstream 4.4.2, all existing sensors, configuration, databases and profiles.
+- Add upstream review guide and regression tests. No automatic unreviewed upstream updates.
+
 ## 0.2.0-beta.21
 
 - Test upstream source 4.4.2 at a20f58e01d645cdda9babecbbba8e9b0a0c28664 with the existing HA overlay.
