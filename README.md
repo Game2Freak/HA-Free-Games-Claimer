@@ -21,6 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
+- Beta.22 candidate (not released): single upstream lock, source/manifest compatibility verification, release gate and version provenance attributes. See [upstream review guide](UPSTREAM_UPDATES.md).
 - Beta.21: upstream source 4.4.2 at an exact reviewed commit; Chrome-only HA overlay, unchanged extension identity and profile.
 - Beta.20: consolidated health summary and optional storage/missing-alarm notifications.
 - Beta.19: read-only alarm/long-run diagnostics, 30-day observed per-store reliability, richer claim history and optional iPhone alerts.

@@ -1,13 +1,13 @@
 FROM node:24-trixie-slim AS extension
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates python3 && rm -rf /var/lib/apt/lists/*
 COPY monitoring /overlay
-ARG UPSTREAM_REV=a20f58e01d645cdda9babecbbba8e9b0a0c28664
-RUN git init /upstream && git -C /upstream remote add origin https://github.com/spin311/epic-free-games-claim.git \
+RUN UPSTREAM_REV="$(python3 /overlay/upstream_lock.py commit)" \
+    && git init /upstream && git -C /upstream remote add origin https://github.com/spin311/epic-free-games-claim.git \
     && git -C /upstream fetch --depth 1 origin "$UPSTREAM_REV" \
     && git -C /upstream checkout --detach FETCH_HEAD \
     && test "$(git -C /upstream rev-parse HEAD)" = "$UPSTREAM_REV"
 WORKDIR /upstream
-RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/* \
+RUN python3 /overlay/upstream_lock.py validate-source /upstream \
     && python3 /overlay/prepare.py /upstream --apply
 WORKDIR /upstream/wxt-dev-wxt
 RUN npm ci && npm run compile && npm run build \
@@ -36,7 +36,8 @@ COPY index.html /usr/share/novnc/index.html
 COPY LICENSE /usr/share/doc/free-games-desktop/LICENSE
 COPY --from=extension /upstream/wxt-dev-wxt/dist/chrome-mv3 /opt/free-games-monitor/extension
 COPY --from=extension /source /usr/share/doc/free-games-monitor
-COPY monitoring/prepare.py monitoring/native_host.py /opt/free-games-monitor/
+COPY monitoring/prepare.py monitoring/native_host.py monitoring/upstream_lock.py monitoring/upstream-lock.json monitoring/verify_bundle.py /opt/free-games-monitor/
+RUN python3 /opt/free-games-monitor/verify_bundle.py
 COPY mqtt_reporter.py test_mqtt_reporter.py claim_history.py test_claim_history.py /opt/free-games-monitor/
 RUN cd /opt/free-games-monitor && python3 -m unittest test_mqtt_reporter test_claim_history
 RUN chmod 755 /opt/free-games-monitor/native_host.py \

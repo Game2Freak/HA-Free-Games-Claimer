@@ -42,6 +42,7 @@ class ReporterTests(unittest.TestCase):
         for key in ("heartbeat","confirmed_count","epic_claim","fab_login"):
             self.assertEqual(rows["sensor.free_games_beta_"+key]["availability_topic"],"free_games_beta/test/availability")
         self.assertEqual(rows["sensor.free_games_beta_reporting_status"]["entity_category"],"diagnostic")
+        self.assertEqual(rows["sensor.free_games_beta_extension_version"]["json_attributes_topic"],"free_games_beta/test/extension_version_attributes")
         for key in ("confirmed_count","epic_check","fab_claim"):
             self.assertEqual(rows["sensor.free_games_beta_"+key]["json_attributes_topic"],"free_games_beta/test/"+key+"_attributes")
     def test_diagnostic_status_and_feed_isolation(self):
@@ -62,6 +63,10 @@ class ReporterTests(unittest.TestCase):
                     messages = {call.args[1]:call.args[2] for call in send.call_args_list}
                     self.assertEqual(messages["root/reporting_status"],expected)
                     self.assertEqual(messages["root/extension_version"],"4.4.1")
+                    from upstream_lock import load_lock
+                    pin=load_lock()
+                    self.assertEqual(messages["root/extension_version_attributes"]["pinned_source_commit"],pin["commit"])
+                    self.assertEqual(messages["root/extension_version_attributes"]["published_upstream_version"],"4.4.0")
                     self.assertEqual(messages["root/availability"],"online" if expected=="healthy" else "offline")
                     self.assertEqual("root/confirmed_count" in messages,expected=="healthy")
                     self.assertEqual("root/recent_games_attributes" in messages,expected=="healthy")
@@ -432,3 +437,4 @@ class HealthSummaryTests(unittest.TestCase):
                 self.assertIn("claim_history_storage_error",messages["root/health_summary_attributes"]["reasons"])
                 self.assertEqual(messages["root/availability"],"online")
                 self.assertNotIn("PRIVATE",str(messages))
+

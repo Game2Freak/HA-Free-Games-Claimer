@@ -2,7 +2,7 @@
 
 Use this checklist for every release. Stable and beta are independent; test experimental changes in beta before promotion.
 
-- [ ] Read the current branch, installed version and upstream release; record the exact upstream pin for the beta.
+- [ ] Read the current branch, installed version and upstream release; record the exact upstream pin for the beta. For beta.22+, use the [upstream review guide](UPSTREAM_UPDATES.md) and reviewed lock; match RELEASE_VERSION revision before publication.
 - [ ] Preserve slug, profile, extension identity, existing option defaults, authentication and existing MQTT IDs unless an explicit migration is approved.
 - [ ] Cover every option and published port in `translations/en.yaml`; explain purpose, default, validation limits, restart requirement and network/security implications. Stable must acquire translations before its next release.
 - [ ] Update repository README, add-on README, DOCS.md, CHANGELOG.md and VALIDATION.md; include feature descriptions, dependencies, setup and troubleshooting, known limitations, upstream credits and GPL licensing.
