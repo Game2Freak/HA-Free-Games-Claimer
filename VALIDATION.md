@@ -262,3 +262,11 @@ PR #19 code commit `6ecc592e77401ba144e1ae8ce45cade287c29bd6`: [repository valid
 ### Beta.22 publication — 31 December 2026
 
 PR #19 merged at `42e9a306a373df0ca34af2cf00c7a06585280664`. [Repository validation 52993469050](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52993469050) and [native image validation 52993468876](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52993468876) passed. [Publication 52993468887](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52993468887) passed candidate checks, both native builds and manifest validation. [Anonymous public pulls 52993821969](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52993821969) passed ARM64 and AMD64 with correct version/architecture labels, Chromium and nginx checks. Activate beta.22 only after these checks. Prior version retained; stable 0.1.4 unchanged. No live installation initiated; live acceptance and genuine scheduled claim/notification testing pending.
+
+### Beta.22 live acceptance — 31 December 2026
+
+At 16:58 GMT beta.22 installed; heartbeat/reporting healthy, background worker current, upstream source 4.4.2 and expected bundle 4.4.2.22, commit a20f58e01d645cdda9babecbbba8e9b0a0c28664. All six stores enabled, signed in and check OK, no observed claim/check errors; both history databases ready. Genuine scheduled run 16:01:01–16:03:01 GMT finished with six OK store outcomes and one observed confirmed Epic title PAYDAY 3. Persistent claim and run histories each contain one row; confirmed upstream counter increased from 7 to 8. Next scheduled check reported 1 January 04:25 GMT. Mobile notification delivery not independently confirmed. Stable 0.1.4 unchanged.
+
+## Beta.23 upstream compatibility review candidate — 31 December 2026
+
+Add read-only review tool, tests and independent baseline/default-branch GitHub Actions jobs. No upstream pin, runtime logic, option, MQTT ID, profile or schema change; lock overlay revision 23. Advisory success is not approval of a different source. No publication or installation yet; retain beta.22 until release checks complete. Candidate native tests pending.
