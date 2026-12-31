@@ -230,3 +230,10 @@ Live beta.19 healthy/current on morning check, retained confirmed count 7, no re
 ### Beta.20 initial live upgrade — 31 December 2026
 
 User confirmed installed beta.20. Home Assistant at 09:03 GMT verified heartbeat healthy, current worker, confirmed count 7 preserved, both databases ready, new health_summary healthy with all six stores signed in and checks OK and no diagnostic reasons; no claim errors. Last report 09:02:35 GMT; next reported check 16:05:06 GMT (moved from 11:35 after upgrade). No scheduled events or new confirmation details yet. Leave running through the next reported check to validate actual run history/alerts. No live configuration changes. Stable 0.1.4 unchanged.
+
+
+## Beta.21 candidate — 31 December 2026
+
+Live beta.20 healthy, next alarm 16:04:32 GMT at 09:05, confirmed count 7, no recorded scheduled runs; leave installed until actual run. Candidate tests upstream main at exact revision a20f58e01d645cdda9babecbbba8e9b0a0c28664 (source package 4.4.2); no verified published v5.0. Adapted only the upstream manifest permission anchor to support its conditional non-Safari shape; all other overlay anchors checked successfully. Candidate maintains extension public key and profile paths, optional permission, reporting schema, configuration and databases. No claims, login or other live account actions performed. Keep beta.20 and stable untouched. Native compile/build/tests pending; publish workflow expected upstream assertion remains 4.4.1 until explicit release along with version bump to prevent triggering a publish on candidate merge.
+
+Local validation: both the old and new upstream overlay dry-run passed; six native diagnostics/manifest unit tests including version monotonicity and both permission shapes, 26 reporter/history tests (Paho stub, real SQLite), four presentation tests, JS snapshot/native schema, diagnostics, upgrade and status-label tests passed. No upstream full test suite or live account flow run locally.

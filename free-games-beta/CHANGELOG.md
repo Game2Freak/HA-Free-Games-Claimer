@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.21 (candidate, not released)
+
+- Test upstream source 4.4.2 at a20f58e01d645cdda9babecbbba8e9b0a0c28664 with the existing HA overlay.
+- Adapt the overlay to the reviewed browser-conditional optional permission shape; fail closed for unknown/ambiguous forms. No change to upstream store/authentication/schedule logic by the overlay.
+- Keep Chromium extension identity, profile, settings, MQTT IDs, and history schemas unchanged; bundled manifest 4.4.2.21.
+- Keep stable and the advertised beta.20 unchanged during validation.
+
 ## 0.2.0-beta.20
 
 - Add a compact independent health summary with explicit feed, background, schedule, database and enabled-store diagnostics; never expose stale store information.

@@ -6,13 +6,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 # Increase for every released bundled overlay, even if upstream is unchanged.
-OVERLAY_REVISION = 20
+OVERLAY_REVISION = 21
 PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6rsB5qKWQZt3kfO/YtZLee/8vCbpzKzRfIlAwBPuiUMCqUmyTcC7LnSPvN0qIXdPgAcMAi9WfFfRR0pa/Tcm7naiRxK4lJrYR4/fnmvweaL7oNcBGjByqTlXGExRip/nWhz7AekQv2RdpQTfoeq7xLE3QoFXqZeL468qzQFfjL4fQ1caia8wMcNdb+DvvwvdebWpTLoYcP3wz1oFiz2AvXP/BFUrAjn70skb0vmzf+X1i+GO+p/vtn19ffrq/Cn2nhGhZpWEm+NeAC3Oco7XFLM/9h+icS1E+CIMjhqXmLDGX1YO+aCc+9G5WMVumYibPDww+5MnsLZlZgx1f/VxwIDAQAB"
 
 def replace_once(text, before, after):
     if text.count(before) != 1:
         raise ValueError(f"Upstream compatibility anchor changed: {before!r}")
     return text.replace(before, after, 1)
+
+def with_native_permission(data):
+    """Accept only the two reviewed upstream manifest shapes."""
+    plain = "optional_permissions: ['notifications'],"
+    conditional = "...(browser !== 'safari' && { optional_permissions: ['notifications'] }),"
+    matches = [(pattern, data.count(pattern)) for pattern in (plain, conditional)]
+    if sum(count for _, count in matches) != 1:
+        raise ValueError("Review upstream optional permission contract")
+    pattern = next(pattern for pattern, count in matches if count)
+    return replace_once(data, pattern, pattern.replace("['notifications']", "['notifications', 'nativeMessaging']"))
 
 def plan(root):
     src = root / "wxt-dev-wxt"
@@ -37,7 +47,7 @@ def plan(root):
     if "key:" in data:
         raise ValueError("Review existing manifest key before applying")
     data = replace_once(data, "name: '__MSG_extName__',", "name: 'Free Game Claimer (HA Monitor)',\n    key: '"+PUBLIC_KEY+"',")
-    data = replace_once(data, "optional_permissions: ['notifications'],", "optional_permissions: ['notifications', 'nativeMessaging'],")
+    data = with_native_permission(data)
     changes[manifest] = data
     background = src / "entrypoints/background.ts"
     data = background.read_text()
