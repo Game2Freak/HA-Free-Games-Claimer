@@ -97,6 +97,6 @@ New optional sensors: `sensor.free_games_beta_schedule_status` and `sensor.free_
 Re-import the same blueprint source only if you want the new **Reported check alarm overdue**, **Scheduled run taking too long**, and **Repeated store problems** categories; create a separate automation per category, selecting your existing phone. Existing automations are preserved. Each alert waits two minutes and suppresses initial unknown/unavailable/disabled transitions. No dashboard changes in this repository.
 
 
-## Beta.20 candidate: consolidated health (not released)
+## Beta.20: consolidated health
 
 New optional entity `sensor.free_games_beta_health_summary` with state and grouped diagnostic attributes. Use this for a compact status card; keep existing individual sensors and confirmed counters. No store data is shown by it during an invalid/stale feed. Optional blueprint categories **Local statistics storage error** and **No next-check alarm reported** may be added after re-import, without recreating existing automations. No Lovelace change made here.

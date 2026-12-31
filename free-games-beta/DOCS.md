@@ -254,7 +254,7 @@ Six `sensor.free_games_beta_<store>_reliability` entities show no_data, ready, a
 Optional **Reported check alarm overdue**, **Scheduled run taking too long**, and **Repeated store problems** iPhone alerts use the same blueprint, each independently enabled. Re-import the blueprint from the documented source only to add new categories, then create new automations; existing automations need not be removed. Alerts use stable state transitions for two minutes and suppress initial unknown/unavailable/disabled transitions. Check the desktop manually when alerted; no forced claims or login workarounds.
 
 
-## Consolidated health (beta.20 candidate; not released)
+## Consolidated health (beta.20)
 
 `sensor.free_games_beta_health_summary` shows healthy, attention, incomplete, no_enabled_stores or feed_unavailable. Attributes: feed, worker, schedule, claim_history, run_history, stores (enabled/disabled and grouped login/check/claim outcomes), reasons (fixed diagnostic codes). Enabled stores with no recorded claim are not treated as failing; unknown login/check or incomplete history/schedule evidence is not healthy. A missing/stale/rejected feed clears store and related diagnostic details, leaving only the feed reason. The sensor is independent of extension availability, but still expires after 90 seconds if the MQTT publisher stops. It cannot prove that every store claim succeeds. No credentials, raw errors or titles in this summary.
 

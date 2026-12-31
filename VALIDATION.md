@@ -222,3 +222,7 @@ Consolidated privacy-bounded health summary (no stale data, no titles or raw err
 ### Beta.20 candidate native validation
 
 PR #17 code commit `e1a3ab1810c5ea04d850d57deb4eeca98348b53b`: [repository validation 52863662795](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52863662795) and [native validation 52863662707](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52863662707) passed both architectures. Candidate remains unpublished; live beta.19 should continue until its next actual scheduled check. Stable unchanged. No code changes in this record-only commit.
+
+### Beta.20 publication — 31 December 2026
+
+Live beta.19 healthy/current on morning check, retained confirmed count 7, no recorded runs or claim metadata yet, next reported alarm 11:35 GMT. PR #17 merged after native validation (`4cab2f5e490a4bb45765e932f10186297d1753bf`). [Versioned publish 52932120550](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52932120550) passed both platform image validations and manifest publication; [anonymous pulls 52932474758](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/52932474758) passed on ARM64 and AMD64 before activating config.yaml version 0.2.0-beta.20. Stable 0.1.4 untouched, upstream 4.4.1 retained. No installation or automation changes initiated. Recommend allowing next scheduled check to complete before installation, to avoid further postponement. Real scheduled run, claim details, notifications and live new health sensor still await validation.

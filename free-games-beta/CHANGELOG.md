@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.20 (candidate, not released)
+## 0.2.0-beta.20
 
 - Add a compact independent health summary with explicit feed, background, schedule, database and enabled-store diagnostics; never expose stale store information.
 - Add optional local statistics database error and missing next-check alarm notifications, with debounce; no automatic retries.
