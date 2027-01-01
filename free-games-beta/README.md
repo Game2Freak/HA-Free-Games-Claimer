@@ -31,4 +31,4 @@ Beta.22 centralises the reviewed upstream pin and reporting revision in monitori
 
 Beta.23 adds a developer-only upstream compatibility review. It compares the locked source with the current upstream default branch, without changing the installed extension, store logic, options or profiles. See [upstream review guide](../UPSTREAM_UPDATES.md).
 
-Beta.24 candidate (not released) adds optional MQTT upstream source and local storage diagnostics, new opt-in source-change and low-space alerts, and [backup/recovery instructions](../RECOVERY.md). Existing profiles, options, counters and store logic are unchanged.
+Beta.24 adds optional MQTT upstream source and local storage diagnostics, new opt-in source-change and low-space alerts, and [backup/recovery instructions](../RECOVERY.md). Existing profiles, options, counters and store logic are unchanged.

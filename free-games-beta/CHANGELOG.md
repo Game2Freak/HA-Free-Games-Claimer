@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.24 (candidate, not released)
+## 0.2.0-beta.24
 
 - Independently monitor public upstream default-branch SHA even between published releases, with current/review_required/unknown diagnostics and backoff; no automatic installation or pin change.
 - Add data-volume free-space and presence-only profile/history/startup-marker diagnostics, independent of extension feed, without reading private browser data or modifying files.

@@ -29,6 +29,6 @@ To reproduce locally: `python3 free-games-beta/monitoring/review_upstream.py /pa
 
 Publication retries transient staging-image uploads up to three times. If a workflow fails before manifest creation, start a new full publication run so both platform staging tags share the same run and attempt. Never overwrite an existing release tag.
 
-## Live source-change detection (beta.24 candidate; not released)
+## Live source-change detection (beta.24)
 
 When optional MQTT monitoring is enabled, the add-on checks the public GitHub default-branch commit independently of the latest published release, about every six hours on success and every 15 minutes after failure. The source status is current, review_required (different commit, not necessarily newer), or unknown on a failed/invalid response. Attributes distinguish current lookup from the last successful SHA. No account data is sent; no source code is downloaded or installed. A new source SHA is a review signal, not release approval. The optional source-change notification alerts on a transition between known distinct successful SHAs, excluding the pinned SHA; initial discovery and restart without a previous known SHA are deliberately silent. See the separate CI review and native build checklist before changing the pin.
