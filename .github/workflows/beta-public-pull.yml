@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 env:
-  IMAGE: ghcr.io/game2freak/free-games-beta:0.2.0-beta.25
+  IMAGE: ghcr.io/game2freak/free-games-beta:0.2.0-beta.26
 jobs:
   pull:
     if: github.ref == 'refs/heads/beta-integration'
