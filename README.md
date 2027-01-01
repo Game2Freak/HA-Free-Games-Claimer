@@ -18,6 +18,11 @@ This repository is a source-build add-on (no registry setup required).
 Home Assistant Container and Core alone do not support add-ons. A browser container
 needs more memory and disk than a typical small add-on; monitor resource use.
 
+## Choose a channel
+
+- **Stable 0.2.0:** official extension, existing stable profile, local source build. This release adopts selected tested desktop improvements but does not add the monitored extension.
+- **Monitored beta:** [beta repository](https://github.com/Game2Freak/HA-Free-Games-Claimer/tree/beta-integration) (`https://github.com/Game2Freak/HA-Free-Games-Claimer#beta-integration`), prebuilt image and opt-in MQTT, independent profile and history. Keep your working beta installation to retain its sessions and claim statistics. Never enable claiming in both.
+
 ## Design
 
 - Debian Chromium desktop, running as a regular non-root user.
@@ -44,9 +49,7 @@ affiliated with upstream, Home Assistant or the game stores.
 Run `python3 -m unittest discover -s tests -v` (requires PyYAML).
 GitHub Actions builds both target images on native runners and checks component
 availability and nginx configuration. There are no account logins or claims
-in CI. This initial source package has not been tested on a working Home Assistant
-host and is not a guarantee that containerized Chromium or the extension works
-on every device.
+in CI. Native image validation does not prove account authentication or actual store claims. The stable 0.2.0 candidate requires live installation acceptance; beta live evidence is recorded separately on beta-integration.
 
 ## License
 

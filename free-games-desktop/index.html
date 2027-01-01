@@ -45,7 +45,7 @@ document.getElementById('desktop').href = url.href;
 const health = document.getElementById('health');
 const checked = document.getElementById('checked');
 const list = document.getElementById('components');
-const expected = ['X display', 'window manager', 'local VNC', 'local WebSocket bridge', 'Ingress', 'Chromium'];
+const expected = ['X display', 'window manager', 'local VNC', 'local WebSocket bridge', 'Ingress', 'browser session bus', 'Chromium'];
 async function refreshHealth() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -61,7 +61,8 @@ async function refreshHealth() {
         health.textContent = healthy ? 'All desktop processes running' : 'One or more desktop processes not running';
         health.dataset.state = healthy ? 'good' : 'bad';
         checked.textContent = 'Last process check: ' + new Date(stamp).toLocaleString();
-        list.replaceChildren(...expected.map(name => {
+        const optional = ['direct VNC'].filter(name => Object.hasOwn(status.components, name));
+        list.replaceChildren(...[...expected, ...optional].map(name => {
             const item = document.createElement('li');
             item.textContent = name + ': ' + (status.components[name] === true ? 'Running' : 'Not confirmed');
             return item;

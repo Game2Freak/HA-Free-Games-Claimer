@@ -13,6 +13,9 @@ HOME = Path("/data/home")
 PROFILE = HOME / "chromium"
 RUNTIME = Path("/run/browser")
 AUTH = RUNTIME / "Xauthority"
+SESSION_SOCKET = RUNTIME / "session-bus"
+SESSION_ADDRESS = "unix:path=" + str(SESSION_SOCKET)
+CHROMIUM = "Chromium"
 STATUS = Path("/usr/share/novnc/desktop-status.json")
 DISPLAY = ":0"
 OPTIONS = Path("/data/options.json")
@@ -35,16 +38,21 @@ def owned_dir(path):
     path.chmod(0o700)
 
 def browser_env():
-    return dict(os.environ, HOME=str(HOME), USER="browser", LOGNAME="browser",
-                DISPLAY=DISPLAY, XAUTHORITY=str(AUTH), XDG_RUNTIME_DIR=str(RUNTIME))
+    return dict({k: v for k, v in os.environ.items() if k not in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN")},
+                HOME=str(HOME), USER="browser", LOGNAME="browser",
+                DISPLAY=DISPLAY, XAUTHORITY=str(AUTH), XDG_RUNTIME_DIR=str(RUNTIME),
+                FONTCONFIG_FILE="/etc/fonts/fonts.conf", FONTCONFIG_PATH="/etc/fonts")
 
 def unprivileged(args):
     return ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--", *args]
 
-def start(name, args, *, browser_user=False):
+def start(name, args, *, browser_user=False, session_bus=False):
     log("Starting " + name)
+    env = browser_env()
+    if session_bus:
+        env["DBUS_SESSION_BUS_ADDRESS"] = SESSION_ADDRESS
     proc = subprocess.Popen(unprivileged(args) if browser_user else args,
-                            env=browser_env(), start_new_session=True)
+                            env=env, start_new_session=True)
     children.append((name, proc))
     return proc
 
@@ -69,17 +77,45 @@ def wait_display():
         time.sleep(.1)
     raise RuntimeError("X server did not become ready")
 
+def start_session_bus():
+    # Keep the session bus alive until after Chromium has exited.
+    SESSION_SOCKET.unlink(missing_ok=True)
+    proc = start("browser session bus",
+                 ["dbus-daemon", "--session", "--nofork", "--address=" + SESSION_ADDRESS],
+                 browser_user=True)
+    for _ in range(50):
+        if stopping or proc.poll() is not None:
+            raise RuntimeError("Browser session bus stopped before becoming ready")
+        try:
+            probe = subprocess.run(unprivileged(["dbus-send", "--bus=" + SESSION_ADDRESS,
+                    "--print-reply", "--dest=org.freedesktop.DBus",
+                    "/org/freedesktop/DBus", "org.freedesktop.DBus.ListNames"]),
+                    env=browser_env(), stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, timeout=1)
+            if probe.returncode == 0:
+                return
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(.1)
+    raise RuntimeError("Browser session bus did not become ready")
+
 def cleanup():
     for name, proc in reversed(children):
         if proc.poll() is None:
             log("Stopping " + name)
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                if name == CHROMIUM:
+                    # Let the browser flush its profile before terminating helpers.
+                    proc.terminate()
+                else:
+                    os.killpg(proc.pid, signal.SIGTERM)
             except ProcessLookupError:
                 pass
             try:
                 proc.wait(timeout=8)
+                log("Stopped " + name)
             except subprocess.TimeoutExpired:
+                log(name + " did not exit in time; forcing shutdown")
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
@@ -88,7 +124,7 @@ def cleanup():
 
 def read_options(path=OPTIONS):
     defaults = {"direct_vnc": False, "vnc_password": "",
-                "desktop_width": 1280, "desktop_height": 800}
+                "desktop_width": 1280, "desktop_height": 800, "verbose_vnc_logs": False}
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -106,6 +142,10 @@ def valid_vnc_password(value):
     # Restrict to alphanumeric characters to avoid password-file directives.
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9]{8}", value) is not None
 
+def vnc_log_args(options):
+    return [] if options.get("verbose_vnc_logs") is True else ["-quiet"]
+
+
 def direct_vnc_args(options, password_path=VNC_PASSWORD):
     if options.get("direct_vnc") is not True:
         return None
@@ -113,8 +153,8 @@ def direct_vnc_args(options, password_path=VNC_PASSWORD):
         log("Direct VNC disabled: set a unique random eight-character alphanumeric password.")
         return None
     return ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-            "-listen", "0.0.0.0", "-no6", "-rfbport", "5901", "-forever",
-            "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)]
+            "-listen", "0.0.0.0", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5901", "-forever",
+            "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)] + vnc_log_args(options)
 
 def start_direct_vnc(options):
     VNC_PASSWORD.unlink(missing_ok=True)
@@ -149,8 +189,8 @@ def main():
     wait_display()
     start("window manager", ["openbox"], browser_user=True)
     start("local VNC", ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
-                        "-localhost", "-no6", "-rfbport", "5900", "-forever", "-shared",
-                        "-noremote", "-nopw"], browser_user=True)
+                        "-localhost", "-listen", "127.0.0.1", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5900", "-forever", "-shared",
+                        "-noremote", "-nopw"] + vnc_log_args(options), browser_user=True)
     start("local WebSocket bridge", ["websockify", "127.0.0.1:6080",
                                      "127.0.0.1:5900"], browser_user=True)
     start("Ingress", ["nginx", "-g", "daemon off;"])
@@ -160,11 +200,12 @@ def main():
         log("Direct VNC could not start; Ingress remains available.")
         VNC_PASSWORD.unlink(missing_ok=True)
     first_start = not (PROFILE / "Local State").exists()
-    args = ["dbus-run-session", "--", "chromium", "--user-data-dir=" + str(PROFILE),
+    start_session_bus()
+    args = ["chromium", "--user-data-dir=" + str(PROFILE),
             "--no-first-run", "--no-default-browser-check"]
     if first_start:
         args.append(STORE)
-    start("Chromium", args, browser_user=True)
+    start(CHROMIUM, args, browser_user=True, session_bus=True)
     next_status = 0
     optional_failure_logged = False
     while not stopping:
