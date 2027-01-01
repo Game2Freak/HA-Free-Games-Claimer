@@ -1,0 +1,50 @@
+name: Review upstream compatibility
+on:
+  push:
+    branches: ['beta-*']
+    paths:
+      - '.github/workflows/upstream-review.yml'
+      - 'free-games-beta/monitoring/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read reviewed source pin
+        id: pin
+        run: |
+          echo "sha=$(python3 free-games-beta/monitoring/upstream_lock.py commit)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: spin311/epic-free-games-claim
+          ref: ${{ steps.pin.outputs.sha }}
+          path: upstream-baseline
+          persist-credentials: false
+      - name: Verify pinned baseline and regression tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s free-games-beta/monitoring -p 'test_upstream_review.py' -v
+          python3 free-games-beta/monitoring/review_upstream.py upstream-baseline --baseline | tee -a "$GITHUB_STEP_SUMMARY"
+  latest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: spin311/epic-free-games-claim
+          path: upstream-latest
+          persist-credentials: false
+      - name: Review upstream default-branch source without building it
+        run: |
+          set -euo pipefail
+          echo 'Advisory only: a passing anchor check is not release approval.' >> "$GITHUB_STEP_SUMMARY"
+          python3 free-games-beta/monitoring/review_upstream.py upstream-latest | tee -a "$GITHUB_STEP_SUMMARY"

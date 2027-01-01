@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.23 (candidate, not released)
+
+- Add a read-only upstream review tool and GitHub workflow that independently verify the exact pinned source and current upstream default branch against overlay anchors, with explicit same-commit/different-commit outcomes.
+- Detect dirty checkouts, mismatched baseline commit/version, unsupported version and anchor drift; a successful advisory check never authorises updating the lock or publishing.
+- Add regression tests and maintainer guidance. Retain upstream 4.4.2, all runtime options, existing MQTT IDs and profiles; only bundled overlay revision advances.
+
 ## 0.2.0-beta.22
 
 - Consolidate the exact upstream commit, package version and overlay revision in one reviewed lock; reject mismatched source, release or Chromium bundle.

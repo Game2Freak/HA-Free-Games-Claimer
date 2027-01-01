@@ -269,3 +269,7 @@ The exact bundled upstream source is [a20f58e01d645cdda9babecbbba8e9b0a0c28664](
 ## Upstream maintenance (beta.22)
 
 The reviewed source version, full commit and overlay revision are maintained in `monitoring/upstream-lock.json`; see [upstream update guide](../UPSTREAM_UPDATES.md). Source/package mismatch, unsupported overlay contracts, altered extension identity, non-optional native messaging, missing assets or mismatched release revision fail validation. No arbitrary upstream source is downloaded at runtime. The existing extension version sensor has expected source provenance attributes, independent of the reporting feed; these do not certify an account login or actual store transaction. Beta.22 continues to bundle upstream 4.4.2. No settings or translations change because there are no new user-facing options.
+
+## Upstream compatibility review (beta.23 candidate; not released)
+
+GitHub Actions runs independent pinned-source and current upstream source checks on beta monitoring changes. The checks are read-only and require no Home Assistant credentials. A different source commit always needs maintainer review, even if version and anchors match. No new configuration option or dashboard entity; the installed browser never downloads this candidate automatically. See [review guide](../UPSTREAM_UPDATES.md).

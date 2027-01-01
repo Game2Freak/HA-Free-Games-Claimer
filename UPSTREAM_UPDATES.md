@@ -20,3 +20,9 @@ No schedule automatically tracks upstream main or publishes unreviewed code. Git
 ## Home Assistant
 
 The existing extension version sensor exposes the reviewed source version, exact commit, overlay revision, expected bundle version and reported latest published upstream release as attributes. The state is still the actual parsed bundled upstream version, not a guess based on the lock. No account data is exposed.
+
+## Read-only compatibility review (beta.23 candidate; not released)
+
+On pushes to `beta-*` branches changing the reporting overlay or review workflow, **Review upstream compatibility** has two independent jobs: `baseline` checks the precise lock commit and package version in a clean checkout; `latest` checks the upstream repository default-branch HEAD (not necessarily a published release). See the job summaries for source version, exact commit, pinned version/commit, overlay revision, anchor result and number of planned files. The current-head job is advisory: an anchor check failure requests maintainer review, and a pass is not approval or a guarantee of runtime compatibility. The workflow does not compile or execute upstream code, modify source, edit the lock, publish images or install anything. A source-only change can have the same version number. No scheduled or default-branch change is introduced.
+
+To reproduce locally: `python3 free-games-beta/monitoring/review_upstream.py /path/to/clean/upstream --baseline` for the locked checkout; omit `--baseline` for an advisory candidate. Review the actual diff before selecting a new pin, then run the full native build and live acceptance checklist. Incompatible or non-clean checkouts exit nonzero. This is a structural check only, not a replacement for TypeScript compilation, browser tests, security review or genuine scheduled claims.
