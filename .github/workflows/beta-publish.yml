@@ -112,7 +112,12 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$STAGING-$HASS_ARCH"
+          # Retry transient registry transport failures before giving up the staging tag.
+          for attempt in 1 2 3; do
+            if docker push "$IMAGE:$STAGING-$HASS_ARCH"; then break; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 10))"
+          done
           docker logout ghcr.io
 
   manifest:
