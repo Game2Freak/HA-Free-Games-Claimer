@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.24 (candidate, not released)
+
+- Independently monitor public upstream default-branch SHA even between published releases, with current/review_required/unknown diagnostics and backoff; no automatic installation or pin change.
+- Add data-volume free-space and presence-only profile/history/startup-marker diagnostics, independent of extension feed, without reading private browser data or modifying files.
+- Add separately enabled source-change and low-space mobile alert categories; preserve all existing category IDs, MQTT IDs, options, authentication and database schemas.
+- Document iPhone backup, rollback, safe profile boundaries and stable-promotion gates. No cross-profile migration or stable release in this candidate.
+
 ## 0.2.0-beta.23
 
 - Retry transient staging-image uploads up to three times; preserve immutable published tags.

@@ -278,3 +278,11 @@ PR #20 code commit `ce1ac0d2556263c400d8d8af962d515419e19850`. [Upstream review 
 ### Beta.23 publication — 1 January 2027
 
 PR #20 merged at `5babf44b6d8c0ed8c039d756b7357515507136a3`. [Upstream review 53169964418](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53169964418), [repository validation 53169964430](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53169964430) and [native validation 53169964469](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53169964469) passed. Initial publication 53169964422 failed only on AMD64 registry upload (transport EOF; both images passed validation, manifest skipped). Added bounded staging upload retry in `43dae3c96a1a45b3312b72a9d8264230390e8bae` and started a fresh full workflow to avoid mixed attempt tags. [Publication 53170506724](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53170506724) succeeded for both native images and manifest; [anonymous pulls 53170827942](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53170827942) passed both platforms. Activate version only after these checks. Stable 0.1.4 unchanged, prior beta.22 retained; live beta.23 acceptance pending. No live installation initiated.
+
+### Beta.23 live acceptance — 1 January 2027
+
+At 17:13 GMT beta.23 installed and current, reporting and worker healthy/current. Upstream pin 4.4.2 at a20f58e01d645cdda9babecbbba8e9b0a0c28664, expected bundle 4.4.2.23. All six stores enabled, signed in and check OK; no observed check/claim errors. Confirmed counter 8, recorded claim rows 1, scheduled-run rows 3, next reported check 2 January 05:12 GMT. Mobile notification delivery and restore not independently tested. Stable 0.1.4 unchanged.
+
+## Beta.24 consolidated candidate — 1 January 2027
+
+Live public upstream source SHA check independent of release lookup; local storage/profile/DB presence diagnostics; optional source and low-space alerts, backup/rollback and stable-promotion guide. No profile sharing, new options, source pin change, existing ID change or automatic update; lock revision 24. CI and live validation pending. Advertised version remains .23 until publication approval and native anonymous pulls.

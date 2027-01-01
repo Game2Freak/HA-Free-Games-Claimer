@@ -8,7 +8,7 @@ Use this checklist for every release. Stable and beta are independent; test expe
 - [ ] Update repository README, add-on README, DOCS.md, CHANGELOG.md and VALIDATION.md; include feature descriptions, dependencies, setup and troubleshooting, known limitations, upstream credits and GPL licensing.
 - [ ] Test syntax, translation keys against config schema, report validation and functionality in scope. Do not invent test results.
 - [ ] Run native AMD64 and ARM64 builds. For GHCR releases, publish immutable version tags, verify anonymous native downloads on both architectures, then activate the new version in config.yaml. Never replace an existing tag.
-- [ ] Preserve previous images and back up app data before upgrade; don't remove working profiles to roll back.
+- [ ] Follow [backup and recovery guidance](RECOVERY.md). Preserve previous images and back up app data before upgrade; don't remove working profiles to roll back.
 - [ ] Confirm live device health, version, authentication/status, claim counter and relevant new features after install. Record whether actual mobile notifications were received.
 - [ ] Provide a Lovelace handover only when entity or dashboard changes are needed; use verified IDs. No dashboard edits in this add-on repository.
 

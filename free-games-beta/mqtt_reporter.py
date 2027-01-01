@@ -6,6 +6,7 @@ import json
 import os
 import re
 import signal
+import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,7 +23,7 @@ FRESH_SECONDS = 180
 SCHEDULE_GRACE_SECONDS = 30 * 60
 LONG_RUN_SECONDS = 60 * 60
 # These values describe the publisher itself, not the extension feed.
-INDEPENDENT = {"reporting_status", "extension_version", "upstream_version", "extension_update", "health_summary"}
+INDEPENDENT = {"reporting_status", "extension_version", "upstream_version", "extension_update", "health_summary", "upstream_source_status", "local_storage_status"}
 TOPIC = "free_games_beta"
 STORES = ("epic", "steam", "gog", "indiegala", "prime", "fab")
 LABELS = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG",
@@ -30,6 +31,8 @@ LABELS = {"epic": "Epic Games", "steam": "Steam", "gog": "GOG",
 STOP = False
 EXTENSION_MANIFEST = Path("/opt/free-games-monitor/extension/manifest.json")
 RELEASE_URL = "https://api.github.com/repos/spin311/epic-free-games-claim/releases/latest"
+SOURCE_URL = "https://api.github.com/repos/spin311/epic-free-games-claim/commits?per_page=1"
+LOW_SPACE_MIB = 512
 RELEASE_INTERVAL = 6 * 60 * 60
 RELEASE_RETRY = 15 * 60
 
@@ -74,6 +77,49 @@ def latest_extension_version():
         return None
 
 
+def latest_source_commit():
+    """Public default-branch HEAD only; never fetch or execute extension code."""
+    try:
+        req = Request(SOURCE_URL, headers={"Accept": "application/vnd.github+json",
+                                           "User-Agent": "Free-Games-Browser-HA"})
+        with urlopen(req, timeout=5) as reply:
+            raw = reply.read(262145)
+        if len(raw) > 262144:
+            return None
+        data = json.loads(raw)
+        if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
+            return None
+        sha = data[0].get("sha")
+        return sha if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def local_storage(data=Path("/data")):
+    """Read metadata only; never open browser profiles or repair/delete databases."""
+    attrs = {"free_mib": None, "low_space_threshold_mib": LOW_SPACE_MIB,
+             "profile_present": None, "claim_history_present": None,
+             "run_history_present": None, "last_started_bundle": None}
+    try:
+        data = Path(data)
+        attrs["free_mib"] = shutil.disk_usage(data).free // (1024 * 1024)
+        attrs["profile_present"] = (data / "home/chromium").is_dir()
+        attrs["claim_history_present"] = (data / "confirmed-claim-history.sqlite3").is_file()
+        attrs["run_history_present"] = (data / "scheduled-run-history.sqlite3").is_file()
+        try:
+            with (data / "ha-extension-started-version").open("r") as marker:
+                value = marker.read(65).strip()
+            if re.fullmatch(r"[0-9]{1,5}(\.[0-9]{1,5}){3}", value):
+                attrs["last_started_bundle"] = value
+        except (OSError, UnicodeError):
+            pass
+        if attrs["free_mib"] < LOW_SPACE_MIB:
+            return "low_space", attrs
+        return ("ready" if attrs["profile_present"] else "profile_missing"), attrs
+    except (OSError, ValueError):
+        return "unknown", attrs
+
+
 def update_status(installed, latest):
     a, b = version_tuple(installed), version_tuple(latest)
     if a is None or b is None:
@@ -86,15 +132,33 @@ class ReleaseMonitor:
         self.installed = installed_extension_version()
         self.latest = None
         self.next_check = 0
+        self.source_next_check = 0
+        self.source_current = None
+        self.source_last_success = None
+        self.source_checked_at = None
 
     def values(self, now=None):
         now = time.monotonic() if now is None else now
         if now >= self.next_check:
             self.latest = latest_extension_version()
             self.next_check = now + (RELEASE_INTERVAL if self.latest else RELEASE_RETRY)
+        if now >= self.source_next_check:
+            self.source_current = latest_source_commit()
+            self.source_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            if self.source_current:
+                self.source_last_success = self.source_current
+            self.source_next_check = now + (RELEASE_INTERVAL if self.source_current else RELEASE_RETRY)
+        pinned = load_lock()["commit"]
+        source_status = ("unknown" if not self.source_current else
+                         "current" if self.source_current == pinned else "review_required")
         return {"extension_version": self.installed,
                 "upstream_version": self.latest,
-                "extension_update": update_status(self.installed, self.latest)}
+                "extension_update": update_status(self.installed, self.latest),
+                "upstream_source_status": source_status,
+                "upstream_source_status_attributes": {
+                    "pinned_commit": pinned, "latest_source_commit": self.source_current,
+                    "last_successful_source_commit": self.source_last_success,
+                    "last_attempt_at": self.source_checked_at}}
 
 
 
@@ -139,6 +203,8 @@ def definitions():
         "extension_version": ("Extension version", "mdi:puzzle", None),
         "upstream_version": ("Latest upstream version", "mdi:source-branch", None),
         "extension_update": ("Extension update", "mdi:update", None),
+        "upstream_source_status": ("Upstream source status", "mdi:source-commit", None),
+        "local_storage_status": ("Local storage status", "mdi:harddisk", None),
         "confirmed_count": ("Confirmed count", "mdi:gamepad-variant", None),
         "last_report": ("Last report", "mdi:clock-outline", "timestamp"),
         "last_check": ("Last check", "mdi:clock-check-outline", "timestamp"),
@@ -182,8 +248,10 @@ def discovery(node):
         # the publisher stops. Preserve the existing feed LWT for all other sensors.
         if key not in INDEPENDENT:
             payload["availability_topic"] = f"{root}/availability"
-        if key in ("history_status", "worker_status", "run_history_status", "schedule_status", "health_summary"):
+        if key in ("history_status", "worker_status", "run_history_status", "schedule_status", "health_summary", "upstream_source_status", "local_storage_status"):
             payload["entity_category"] = "diagnostic"
+        if key in ("upstream_source_status", "local_storage_status"):
+            payload["json_attributes_topic"] = f"{root}/{key}_attributes"
         if key == "extension_version":
             payload["json_attributes_topic"] = f"{root}/extension_version_attributes"
         if key == "reporting_status":
@@ -433,7 +501,17 @@ def publish_cycle(client, root, release_monitor, path=REPORT, now=None, claim_ba
         "expected_bundle_version": f'{lock["version"]}.{lock["overlay_revision"]}',
         "published_upstream_version": release_values.get("upstream_version")})
     for key, value in release_values.items():
+        if key == "upstream_source_status_attributes":
+            publish(client, f"{root}/{key}", value)
+            continue
+        if key == "upstream_source_status":
+            continue  # attributes must precede state for notifications
         publish(client, f"{root}/{key}", "None" if value is None else str(value))
+    if "upstream_source_status" in release_values:
+        publish(client, f"{root}/upstream_source_status", release_values["upstream_source_status"])
+    storage_state, storage_attrs = local_storage()
+    publish(client, f"{root}/local_storage_status_attributes", storage_attrs)
+    publish(client, f"{root}/local_storage_status", storage_state)
     publish(client, f"{root}/reporting_status", status)
     publish(client, f"{root}/reporting_status_attributes", {
         "last_reported_at": stamp, "freshness_limit_seconds": FRESH_SECONDS})
