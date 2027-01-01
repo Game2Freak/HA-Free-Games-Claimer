@@ -21,7 +21,8 @@ export async function checkUpgrade(api, show, sleep, now = Date.now) {
         return status;
     }
     try {
-        for (let n = 0; n < 5; n++) {
+        // Give slower ARM64 starts up to 30 seconds before considering a reload.
+        for (let n = 0; n < 16; n++) {
             const value = await api.storage.local.get([READY, ATTEMPT, OUTCOME, "isClaiming"]);
             const ready = value[READY];
             const age = now() - ready?.at;
@@ -31,7 +32,7 @@ export async function checkUpgrade(api, show, sleep, now = Date.now) {
             if (value[ATTEMPT] === version) {
                 return finish(value, "already_attempted", "Refresh already attempted for this version. Check Reporting diagnostics if needed.", "attempted");
             }
-            if (n < 4) await sleep(2000);
+            if (n < 15) await sleep(2000);
         }
         // Do not interrupt an ongoing (or uncertain/stale) upstream claim run.
         // The stored marker is conservative; leave a manual decision if it is set.

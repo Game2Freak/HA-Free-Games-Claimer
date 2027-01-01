@@ -32,3 +32,5 @@ Beta.22 centralises the reviewed upstream pin and reporting revision in monitori
 Beta.23 adds a developer-only upstream compatibility review. It compares the locked source with the current upstream default branch, without changing the installed extension, store logic, options or profiles. See [upstream review guide](../UPSTREAM_UPDATES.md).
 
 Beta.24 adds optional MQTT upstream source and local storage diagnostics, new opt-in source-change and low-space alerts, and [backup/recovery instructions](../RECOVERY.md). Existing profiles, options, counters and store logic are unchanged.
+
+Beta.25 candidate (not released) adds startup/readiness diagnostics, explicit font configuration and Openbox fallback, optional verbose VNC logs, longer one-time upgrade readiness grace and bounded MQTT reporter process recovery. The desktop page shows optional process health and restart attempts. Chromium authentication, claiming logic and history remain unchanged.

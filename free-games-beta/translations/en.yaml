@@ -17,5 +17,8 @@ configuration:
   desktop_height:
     name: Desktop height (pixels)
     description: Vertical size of the browser desktop for both Web UI and direct VNC. Default 800; allowed 480–1600. Save and restart to apply.
+  verbose_vnc_logs:
+    name: Detailed VNC logs
+    description: Off by default. Reduce routine VNC startup chatter; enable temporarily when diagnosing VNC connections. Process exit and add-on errors remain logged. Save and restart to apply.
 network:
   5901/tcp: "Optional direct VNC host port — disabled by default; try 5906 for beta on a trusted LAN or VPN. Ingress does not require this port."

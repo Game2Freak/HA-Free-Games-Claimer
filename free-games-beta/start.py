@@ -29,9 +29,12 @@ REPORT = Path("/usr/share/novnc/monitor-status.json")
 BUNDLE_MARKER = Path("/data/ha-extension-started-version")
 sys.path.insert(0, "/opt/free-games-monitor")
 from native_host import ID, ReportValidationError, validate
+from prepare import OVERLAY_REVISION
 children = []
 stopping = False
 monitor_state = None
+reporter_expected = False
+reporter_restarts = 0
 
 def log(message):
     print(message, flush=True)
@@ -48,7 +51,8 @@ def owned_dir(path):
 def browser_env():
     return dict({k: v for k, v in os.environ.items() if k not in ("SUPERVISOR_TOKEN", "HASSIO_TOKEN")},
                 HOME=str(HOME), USER="browser", LOGNAME="browser",
-                DISPLAY=DISPLAY, XAUTHORITY=str(AUTH), XDG_RUNTIME_DIR=str(RUNTIME))
+                DISPLAY=DISPLAY, XAUTHORITY=str(AUTH), XDG_RUNTIME_DIR=str(RUNTIME),
+                FONTCONFIG_FILE="/etc/fonts/fonts.conf", FONTCONFIG_PATH="/etc/fonts")
 
 def unprivileged(args):
     return ["setpriv", "--reuid=1000", "--regid=1000", "--init-groups", "--", *args]
@@ -68,7 +72,10 @@ def start(name, args, *, browser_user=False, supervisor_service=False, session_b
 def publish_status():
     # This is process health only; never read browser profiles or account data.
     data = {"checked_at": time.time(),
-            "components": {name: proc.poll() is None for name, proc in children}}
+            "components": {name: proc.poll() is None for name, proc in children},
+            "mqtt_restart_attempts": reporter_restarts}
+    if reporter_expected:
+        data["components"].setdefault(MQTT_REPORTER, False)
     temp = STATUS.with_suffix(".tmp")
     temp.write_text(json.dumps(data), encoding="utf-8")
     temp.chmod(0o644)
@@ -113,7 +120,65 @@ def publish_monitor():
         REPORT.unlink(missing_ok=True)
         monitor_log("could not publish validated snapshot")
         return
-    monitor_log("fresh snapshot available" if -15 <= age <= 180 else "snapshot stale or clock outside tolerance")
+    monitor_log(snapshot_readiness(report, age))
+
+
+def snapshot_readiness(report, age):
+    if not -15 <= age <= 180:
+        return "snapshot stale or clock outside tolerance"
+    if report.get("reportSource") != "background":
+        return "fresh snapshot available; waiting for background worker verification"
+    revision = report.get("workerRevision")
+    if revision == OVERLAY_REVISION:
+        return "fresh snapshot available; background worker current (revision %d)" % OVERLAY_REVISION
+    if type(revision) is int:
+        return "fresh snapshot available; background revision differs (expected %d)" % OVERLAY_REVISION
+    return "fresh snapshot available; background revision unavailable"
+
+
+class ReporterRestartBudget:
+    """Bounded process recovery; never restarts Chromium or forces claims."""
+    def __init__(self):
+        self.attempts = 0
+        self.deadline = None
+
+    def schedule(self, now):
+        if self.deadline is not None:
+            return True
+        if self.attempts >= 3:
+            return False
+        self.deadline = now + (30 * 2 ** self.attempts)
+        return True
+
+    def take(self, now):
+        if self.deadline is None or now < self.deadline:
+            return False
+        self.deadline = None
+        self.attempts += 1
+        return True
+
+
+def launch_reporter():
+    start(MQTT_REPORTER, ["python3", "-u", "/opt/free-games-monitor/mqtt_reporter.py"], supervisor_service=True)
+
+
+def maintain_reporter(budget, now):
+    global reporter_restarts
+    for name, proc in list(children):
+        if name == MQTT_REPORTER and proc.poll() is not None:
+            children.remove((name, proc))
+            log("Optional MQTT reporter exited; desktop remains available.")
+            if not budget.schedule(now):
+                log("Optional MQTT restart budget exhausted; inspect logs or restart the add-on manually.")
+    if budget.take(now):
+        reporter_restarts = budget.attempts
+        log("Restarting optional MQTT reporter (attempt %d of 3)" % budget.attempts)
+        try:
+            launch_reporter()
+        except OSError:
+            log("Optional MQTT reporter could not start; desktop remains available.")
+            if not budget.schedule(now):
+                log("Optional MQTT restart budget exhausted; inspect logs or restart the add-on manually.")
 
 def wait_display():
     for _ in range(100):
@@ -174,7 +239,7 @@ def cleanup():
 
 def read_options(path=OPTIONS):
     defaults = {"refresh_extension_on_update": True, "mqtt_reporting": False, "direct_vnc": False, "vnc_password": "",
-                "desktop_width": 1280, "desktop_height": 800}
+                "desktop_width": 1280, "desktop_height": 800, "verbose_vnc_logs": False}
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -192,6 +257,11 @@ def valid_vnc_password(value):
     # Restrict to alphanumeric characters to avoid password-file directives.
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9]{8}", value) is not None
 
+def vnc_log_args(options):
+    # x11vnc quiet mode reduces informational chatter; process exit is still logged.
+    return [] if options.get("verbose_vnc_logs") is True else ["-quiet"]
+
+
 def direct_vnc_args(options, password_path=VNC_PASSWORD):
     if options.get("direct_vnc") is not True:
         return None
@@ -200,7 +270,7 @@ def direct_vnc_args(options, password_path=VNC_PASSWORD):
         return None
     return ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
             "-listen", "0.0.0.0", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5901", "-forever",
-            "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)]
+            "-shared", "-noremote", "-passwdfile", "rm:" + str(password_path)] + vnc_log_args(options)
 
 def start_direct_vnc(options):
     VNC_PASSWORD.unlink(missing_ok=True)
@@ -238,6 +308,7 @@ def upgrade_check_url(options, manifest_path=None, marker=None):
 
 
 def main():
+    global reporter_expected
     signal.signal(signal.SIGTERM, stop_requested)
     signal.signal(signal.SIGINT, stop_requested)
     STATUS.unlink(missing_ok=True)
@@ -260,7 +331,7 @@ def main():
     start("window manager", ["openbox"], browser_user=True)
     start("local VNC", ["x11vnc", "-display", DISPLAY, "-auth", str(AUTH),
                         "-localhost", "-listen", "127.0.0.1", "-no6", "-noipv6", "-rfbportv6", "0", "-httpportv6", "0", "-rfbport", "5900", "-forever", "-shared",
-                        "-noremote", "-nopw"], browser_user=True)
+                        "-noremote", "-nopw"] + vnc_log_args(options), browser_user=True)
     start("local WebSocket bridge", ["websockify", "127.0.0.1:6080",
                                      "127.0.0.1:5900"], browser_user=True)
     start("Ingress", ["nginx", "-g", "daemon off;"])
@@ -278,14 +349,19 @@ def main():
         log("Opening one-time local extension upgrade check")
         args.append(check_url)
     start(CHROMIUM, args, browser_user=True, session_bus=True)
-    if options.get("mqtt_reporting") is True:
+    reporter_expected = options.get("mqtt_reporting") is True
+    restart_budget = ReporterRestartBudget()
+    if reporter_expected:
         try:
-            start(MQTT_REPORTER, ["python3", "-u", "/opt/free-games-monitor/mqtt_reporter.py"], supervisor_service=True)
+            launch_reporter()
         except OSError:
             log("Optional MQTT reporting could not start; desktop remains available.")
+            restart_budget.schedule(time.monotonic())
     next_status = 0
     optional_failure_logged = set()
     while not stopping:
+        if reporter_expected:
+            maintain_reporter(restart_budget, time.monotonic())
         for name, proc in children:
             if proc.poll() is not None:
                 if name in (DIRECT_VNC, MQTT_REPORTER):
