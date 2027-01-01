@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0-beta.23 (candidate, not released)
+## 0.2.0-beta.23
+
+- Retry transient staging-image uploads up to three times; preserve immutable published tags.
 
 - Add a read-only upstream review tool and GitHub workflow that independently verify the exact pinned source and current upstream default branch against overlay anchors, with explicit same-commit/different-commit outcomes.
 - Detect dirty checkouts, mismatched baseline commit/version, unsupported version and anchor drift; a successful advisory check never authorises updating the lock or publishing.
