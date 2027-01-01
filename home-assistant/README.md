@@ -108,3 +108,7 @@ New optional entity `sensor.free_games_beta_health_summary` with state and group
 Existing `sensor.free_games_beta_extension_version` retains its state and ID; new attributes are pinned_source_version, pinned_source_commit, overlay_revision, expected_bundle_version and published_upstream_version. These are reviewed build metadata, not an assurance the loaded worker matches; use the existing worker status for that. No notification or Lovelace changes required.
 
 Beta.23 adds no sensors, notification categories or dashboard changes. Existing blueprint and entities remain compatible.
+
+## Beta.24 candidate (not released): source and storage diagnostics
+
+New optional rows: `sensor.free_games_beta_upstream_source_status` and `sensor.free_games_beta_local_storage_status`. Use the existing extension update sensor for published releases. Source review_required means a different upstream commit, not necessarily a release; unknown is a failed lookup. Local storage low_space means below 512 MiB. Neither sensor reflects account credentials. Re-import the updated notification blueprint after installation and add one automation each for **New upstream source commit (review required)** and **Low local storage space**, if desired. Existing category IDs remain unchanged; do not delete existing automation instances. The source alert fires on a change between known successful SHAs to a different-than-pinned SHA, not on initial discovery; low-space alerts use a two-minute debounce. No automatic repair, update or claim is triggered.

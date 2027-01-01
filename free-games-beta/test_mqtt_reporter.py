@@ -6,7 +6,7 @@ from unittest.mock import patch, Mock
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from claim_history import ClaimHistory, RunHistory
-from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, worker_status, schedule_status, reliability_state, health_summary
+from mqtt_reporter import fresh_report, inspect_report, publish_cycle, discovery, states, STORES, installed_extension_version, update_status, ReleaseMonitor, ClaimBatch, latest_source_commit, local_storage, worker_status, schedule_status, reliability_state, health_summary
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 def report(age=0):
@@ -33,11 +33,11 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(fresh_report(p, NOW))
     def test_discovery(self):
         configs = list(discovery("test"))
-        self.assertEqual(len(configs), 47)
-        self.assertEqual(len({p["unique_id"] for _, p in configs}), 47)
+        self.assertEqual(len(configs), 49)
+        self.assertEqual(len({p["unique_id"] for _, p in configs}), 49)
         self.assertTrue(all(p["expire_after"] == 90 for _, p in configs))
         rows = {p["default_entity_id"]: p for _, p in configs}
-        for key in ("reporting_status","extension_version","upstream_version","extension_update"):
+        for key in ("reporting_status","extension_version","upstream_version","extension_update","upstream_source_status","local_storage_status"):
             self.assertNotIn("availability_topic", rows["sensor.free_games_beta_"+key])
         for key in ("heartbeat","confirmed_count","epic_claim","fab_login"):
             self.assertEqual(rows["sensor.free_games_beta_"+key]["availability_topic"],"free_games_beta/test/availability")
@@ -299,7 +299,7 @@ class ReporterTests(unittest.TestCase):
             self.assertIsNone(installed_extension_version(manifest))
             manifest.write_text('{"version":"garbage"}')
             self.assertIsNone(installed_extension_version(manifest))
-        with patch("mqtt_reporter.installed_extension_version", return_value="4.4.0"), patch("mqtt_reporter.latest_extension_version", side_effect=["4.4.1", None]) as fetch:
+        with patch("mqtt_reporter.installed_extension_version", return_value="4.4.0"), patch("mqtt_reporter.latest_extension_version", side_effect=["4.4.1", None]) as fetch, patch("mqtt_reporter.latest_source_commit", return_value=None):
             monitor = ReleaseMonitor()
             self.assertEqual(monitor.values(0)["extension_update"], "available")
             self.assertEqual(monitor.values(60)["upstream_version"], "4.4.1")
@@ -438,3 +438,69 @@ class HealthSummaryTests(unittest.TestCase):
                 self.assertEqual(messages["root/availability"],"online")
                 self.assertNotIn("PRIVATE",str(messages))
 
+
+
+class SourceAndRecoveryTests(unittest.TestCase):
+    def test_commit_api_validation(self):
+        for payload, expected in [([{"sha":"a"*40}], "a"*40), ([{"sha":"bad"}], None),
+                                  ([], None), ({}, None), ([{"sha":"a"*40},{}], None)]:
+            with patch("mqtt_reporter.urlopen") as fetch:
+                fetch.return_value.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+                self.assertEqual(latest_source_commit(), expected)
+        with patch("mqtt_reporter.urlopen", side_effect=OSError("offline")):
+            self.assertIsNone(latest_source_commit())
+
+    def test_source_and_release_independent(self):
+        from upstream_lock import load_lock
+        pin = load_lock()["commit"]
+        changed = "b"*40 if pin != "b"*40 else "c"*40
+        with patch("mqtt_reporter.installed_extension_version", return_value="4.4.2"), \
+             patch("mqtt_reporter.latest_extension_version", return_value="4.4.0"), \
+             patch("mqtt_reporter.latest_source_commit", side_effect=[pin, changed, None, changed]) as fetch:
+            monitor = ReleaseMonitor()
+            self.assertEqual(monitor.values(0)["upstream_source_status"], "current")
+            self.assertEqual(monitor.values(60)["upstream_source_status"], "current")
+            info = monitor.values(21600)
+            self.assertEqual(info["upstream_source_status"], "review_required")
+            self.assertEqual(info["extension_update"], "current")
+            info = monitor.values(43200)
+            self.assertEqual(info["upstream_source_status"], "unknown")
+            self.assertIsNone(info["upstream_source_status_attributes"]["latest_source_commit"])
+            self.assertEqual(info["upstream_source_status_attributes"]["last_successful_source_commit"], changed)
+            self.assertEqual(monitor.values(44100)["upstream_source_status"], "review_required")
+            self.assertEqual(fetch.call_count, 4)
+
+    def test_storage_metadata_no_profile_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)
+            with patch("mqtt_reporter.shutil.disk_usage") as usage:
+                usage.return_value.free = 1024*1024*1024
+                self.assertEqual(local_storage(path)[0], "profile_missing")
+                (path/"home/chromium").mkdir(parents=True)
+                (path/"home/chromium/private").write_text("PRIVATE")
+                (path/"confirmed-claim-history.sqlite3").write_text("PRIVATE")
+                (path/"ha-extension-started-version").write_text("4.4.2.24")
+                status, attrs = local_storage(path)
+                self.assertEqual(status, "ready")
+                self.assertTrue(attrs["profile_present"])
+                self.assertTrue(attrs["claim_history_present"])
+                self.assertFalse(attrs["run_history_present"])
+                self.assertEqual(attrs["last_started_bundle"], "4.4.2.24")
+                self.assertNotIn("PRIVATE", str(attrs))
+                usage.return_value.free = 100*1024*1024
+                self.assertEqual(local_storage(path)[0], "low_space")
+                usage.side_effect = OSError("private path")
+                self.assertEqual(local_storage(path)[0], "unknown")
+
+    def test_independent_diagnostics_publish_when_feed_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            monitor = Mock()
+            monitor.values.return_value = {"upstream_source_status":"review_required",
+                "upstream_source_status_attributes":{"pinned_commit":"a"*40,"latest_source_commit":"b"*40}}
+            with patch("mqtt_reporter.local_storage", return_value=("low_space", {"free_mib":100})), patch("mqtt_reporter.publish") as send:
+                self.assertEqual(publish_cycle(Mock(), "root", monitor, Path(d)/"missing", NOW), "missing")
+                messages = [(call.args[1],call.args[2]) for call in send.call_args_list]
+                keys = [key for key,_ in messages]
+                self.assertLess(keys.index("root/upstream_source_status_attributes"), keys.index("root/upstream_source_status"))
+                self.assertEqual(dict(messages)["root/local_storage_status"], "low_space")
+                self.assertEqual(dict(messages)["root/availability"], "offline")

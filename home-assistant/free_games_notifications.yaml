@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 blueprint:
   name: Free Games Browser - iPhone alerts
-  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds scheduled-run alerts; beta.19 adds schedule and store reliability alerts; beta.20 adds storage and missing-alarm alerts.
+  description: Create one automation for each alert category you want. Enable or disable each automation independently. Requires beta MQTT sensors. Confirmed titles/stores when available; beta.17 adds scheduled-run alerts; beta.19 adds schedule and store reliability alerts; beta.20 adds storage and missing-alarm alerts; beta.24 adds upstream source-change and low-space alerts.
   domain: automation
   input:
     phone:
@@ -49,6 +49,10 @@ blueprint:
               value: missing_alarm
             - label: Extension background needs attention
               value: worker_attention
+            - label: New upstream source commit (review required)
+              value: source_change
+            - label: Low local storage space
+              value: low_space
           mode: dropdown
 mode: queued
 max: 20
@@ -174,6 +178,15 @@ trigger:
     to: no_alarm_reported
     for: "00:10:00"
     id: missing_alarm
+  - platform: state
+    entity_id: sensor.free_games_beta_upstream_source_status
+    attribute: last_successful_source_commit
+    id: source_change
+  - platform: state
+    entity_id: sensor.free_games_beta_local_storage_status
+    to: low_space
+    for: "00:02:00"
+    id: low_space
 condition:
   - condition: template
     value_template: >-
@@ -193,6 +206,12 @@ condition:
       {% elif category in ['overdue','long_run','reliability','missing_alarm'] %}
         {{ trigger.from_state is not none and trigger.to_state is not none
            and trigger.from_state.state not in ['unknown','unavailable','None','disabled'] }}
+      {% elif category == 'source_change' %}
+        {% set old = trigger.from_state.attributes.get('last_successful_source_commit') if trigger.from_state is not none else none %}
+        {% set new = trigger.to_state.attributes.get('last_successful_source_commit') if trigger.to_state is not none else none %}
+        {% set pin = trigger.to_state.attributes.get('pinned_commit') if trigger.to_state is not none else none %}
+        {{ old is string and old | length == 40 and new is string and new | length == 40
+           and pin is string and pin | length == 40 and new != old and new != pin }}
       {% elif category == 'checked' %}
         {{ trigger.from_state is not none and trigger.to_state is not none
            and as_timestamp(trigger.from_state.state, none) is not none
@@ -279,6 +298,10 @@ action:
           No next-check alarm has been reported for ten minutes. Check the extension schedule if you expect automatic checks. This does not prove that scheduled claiming is disabled.
         {% elif category == 'worker_attention' %}
           Extension background needs attention. Expected revision {{ trigger.to_state.attributes.get('expected_revision', 'unknown') }}, reported {{ trigger.to_state.attributes.get('background_revision') or 'unknown' }}. Open Reporting diagnostics and refresh the existing extension without removing it.
+        {% elif category == 'source_change' %}
+          The original Free Game Claimer source changed ({{ trigger.to_state.attributes.get('last_successful_source_commit', '')[:12] }}). A maintainer review and tested beta build are required; this is not necessarily a published extension update.
+        {% elif category == 'low_space' %}
+          Free Games Browser reports {{ trigger.to_state.attributes.get('free_mib', 'unknown') }} MiB free on its data volume. Make a Home Assistant backup and free space safely; do not delete the browser profile or history databases.
         {% elif category == 'addon_update' %}
           A Free Games Browser beta add-on update is available: {{ state_attr('update.free_games_browser_beta_update','latest_version') }}.
         {% else %}

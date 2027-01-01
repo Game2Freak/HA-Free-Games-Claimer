@@ -48,7 +48,7 @@ class BetaPresentationTests(unittest.TestCase):
         BlueprintLoader.add_constructor("!input",lambda loader,node:loader.construct_scalar(node))
         blueprint=yaml.load((ROOT/"home-assistant/free_games_notifications.yaml").read_text(),Loader=BlueprintLoader)
         options=blueprint["blueprint"]["input"]["category"]["selector"]["select"]["options"]
-        self.assertEqual({o["value"] for o in options},{"claims","login","check_error","claim_error","offline","recovered","update","addon_update","checked","worker_attention","run_started","run_finished","overdue","long_run","reliability","storage_error","missing_alarm"})
+        self.assertEqual({o["value"] for o in options},{"claims","login","check_error","claim_error","offline","recovered","update","addon_update","checked","worker_attention","run_started","run_finished","overdue","long_run","reliability","storage_error","missing_alarm","source_change","low_space"})
         for category,entity in [("run_started","scheduled_run_started"),("run_finished","scheduled_run_finished")]:
             trigger=next(t for t in blueprint["trigger"] if t["id"]==category)
             self.assertEqual(trigger["entity_id"],f"sensor.free_games_beta_{entity}")
@@ -68,3 +68,11 @@ class BetaPresentationTests(unittest.TestCase):
         missing=next(t for t in blueprint["trigger"] if t["id"]=="missing_alarm")
         self.assertEqual(missing["entity_id"],"sensor.free_games_beta_schedule_status")
         self.assertEqual(missing["for"],"00:10:00")
+
+        source=next(t for t in blueprint["trigger"] if t["id"]=="source_change")
+        self.assertEqual(source["entity_id"],"sensor.free_games_beta_upstream_source_status")
+        self.assertEqual(source["attribute"],"last_successful_source_commit")
+        low=next(t for t in blueprint["trigger"] if t["id"]=="low_space")
+        self.assertEqual(low["entity_id"],"sensor.free_games_beta_local_storage_status")
+        self.assertEqual(low["to"],"low_space")
+        self.assertEqual(low["for"],"00:02:00")
