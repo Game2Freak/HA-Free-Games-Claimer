@@ -27,6 +27,7 @@ dt {color:#c5d2df} dd {margin:0 0 .6rem;font-weight:600}
 <h2>Desktop health</h2>
 <p id="health" role="status">Checking desktop processes…</p>
 <p id="checked"></p>
+<p id="recovery"></p>
 <ul id="components"></ul>
 <small>Process health only. Store sign-ins, scheduled checks and successful claims must be verified in the Free Game Claimer extension.</small>
 </section>
@@ -62,7 +63,8 @@ document.getElementById('desktop').href = url.href;
 const health = document.getElementById('health');
 const checked = document.getElementById('checked');
 const list = document.getElementById('components');
-const expected = ['X display', 'window manager', 'local VNC', 'local WebSocket bridge', 'Ingress', 'Chromium'];
+const recovery = document.getElementById('recovery');
+const expected = ['X display', 'window manager', 'local VNC', 'local WebSocket bridge', 'Ingress', 'browser session bus', 'Chromium'];
 async function refreshHealth() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -78,7 +80,10 @@ async function refreshHealth() {
         health.textContent = healthy ? 'All desktop processes running' : 'One or more desktop processes not running';
         health.dataset.state = healthy ? 'good' : 'bad';
         checked.textContent = 'Last process check: ' + new Date(stamp).toLocaleString();
-        list.replaceChildren(...expected.map(name => {
+        const optional = ['direct VNC', 'optional MQTT reporting'].filter(name => Object.hasOwn(status.components, name));
+        recovery.textContent = Number.isInteger(status.mqtt_restart_attempts) && optional.includes('optional MQTT reporting')
+            ? 'MQTT recovery attempts: ' + status.mqtt_restart_attempts + ' / 3 this startup' : '';
+        list.replaceChildren(...[...expected, ...optional].map(name => {
             const item = document.createElement('li');
             item.textContent = name + ': ' + (status.components[name] === true ? 'Running' : 'Not confirmed');
             return item;
@@ -87,6 +92,7 @@ async function refreshHealth() {
         health.textContent = 'Desktop status unavailable or stale — check the add-on logs.';
         health.dataset.state = 'bad';
         checked.textContent = '';
+        recovery.textContent = '';
         list.replaceChildren();
     } finally {
         clearTimeout(timeout);

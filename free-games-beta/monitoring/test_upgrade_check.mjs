@@ -33,4 +33,17 @@ assert.equal((await run({},true)).count,0);
 assert.equal((await run({isClaiming:true})).status,"busy");
 assert.equal((await run({isClaiming:true})).count,0);
 assert.equal((await run({isClaiming:true})).storage[OUTCOME].result,"claim_in_progress");
+// Simulate a slower Pi worker becoming ready after the previous eight-second window.
+let retries = 0, reloads = 0;
+const slowStorage = {};
+const slowApi = {runtime:{getManifest:()=>({version}),reload:()=>{reloads++}},
+    storage:{local:{get:async()=>({...slowStorage}),set:async v=>Object.assign(slowStorage,v)}}};
+const delayed = await checkUpgrade(slowApi,()=>{},async ms=>{
+    assert.equal(ms,2000);
+    if (++retries === 10) slowStorage[READY] = {revision:18,at:now};
+},()=>now);
+assert.equal(delayed,"ready");
+assert.equal(reloads,0);
+assert.equal(retries,10);
+assert.equal(slowStorage[OUTCOME].result,"already_current");
 console.log("Upgrade check tests passed");

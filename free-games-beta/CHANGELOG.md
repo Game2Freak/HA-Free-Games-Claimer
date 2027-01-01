@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.25 (candidate, not released)
+
+- Install and check fontconfig explicitly; pass known configuration paths; provide a minimal missing Openbox menu include only if no distro file exists.
+- Reduce VNC information logging by default with `verbose_vnc_logs` to restore detail; retain process exit reporting and authentication, loopback and network policy.
+- Allow the existing one-time extension upgrade check up to 30 seconds of readiness waiting rather than eight; verify fresh background revision in startup logs, not merely manual or stale reports. No extra reload, store request or claim logic changes.
+- Recover an unexpectedly exited optional MQTT process up to three times per add-on startup with 30/60/120-second backoff; never restart Chromium, copy or clear profiles, retry store transactions or modify history. Ingress health shows optional processes and attempts.
+- Add native container process-recovery and startup configuration tests. Keep the reviewed upstream 4.4.2 pin, existing MQTT IDs, databases and notification categories; stable unchanged. Runtime startup errors and actual recovery require live acceptance.
+
 ## 0.2.0-beta.24
 
 - Independently monitor public upstream default-branch SHA even between published releases, with current/review_required/unknown diagnostics and backoff; no automatic installation or pin change.
