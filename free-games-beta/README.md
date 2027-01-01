@@ -34,3 +34,5 @@ Beta.23 adds a developer-only upstream compatibility review. It compares the loc
 Beta.24 adds optional MQTT upstream source and local storage diagnostics, new opt-in source-change and low-space alerts, and [backup/recovery instructions](../RECOVERY.md). Existing profiles, options, counters and store logic are unchanged.
 
 Beta.25 adds startup/readiness diagnostics, explicit font configuration and Openbox fallback, optional verbose VNC logs, longer one-time upgrade readiness grace and bounded MQTT reporter process recovery. The desktop page shows optional process health and restart attempts. Chromium authentication, claiming logic and history remain unchanged.
+
+Beta.26 candidate (not released) prevents previous-browser-start snapshots from briefly appearing healthy after restart or upgrade. Wait for a new report from the current browser; no persistent extension data is removed. This is the planned final monitored feature-development candidate, with live acceptance still required.

@@ -4,6 +4,7 @@ import importlib.util
 import unittest
 from unittest.mock import Mock, patch
 from pathlib import Path
+from datetime import datetime, timezone, timedelta
 
 spec = importlib.util.spec_from_file_location("desktop_start", "/usr/local/bin/start-desktop.py")
 desktop = importlib.util.module_from_spec(spec)
@@ -52,6 +53,13 @@ class RecoveryTests(unittest.TestCase):
             desktop.maintain_reporter(b,210)
             self.assertIsNone(b.deadline)
             self.assertEqual(b.attempts,3)
+
+    def test_previous_start_snapshot_rejected_even_if_recent(self):
+        start = datetime.now(timezone.utc)
+        self.assertFalse(desktop.snapshot_from_start(start-timedelta(seconds=1),start))
+        self.assertTrue(desktop.snapshot_from_start(start,start))
+        self.assertTrue(desktop.snapshot_from_start(start+timedelta(milliseconds=5),start))
+        self.assertFalse(desktop.snapshot_from_start(start,None))
 
     def test_background_readiness_is_not_assumed_from_manual_or_stale(self):
         current = {"reportSource":"background","workerRevision":desktop.OVERLAY_REVISION}

@@ -35,6 +35,7 @@ stopping = False
 monitor_state = None
 reporter_expected = False
 reporter_restarts = 0
+browser_started_at = None
 
 def log(message):
     print(message, flush=True)
@@ -102,7 +103,12 @@ def publish_monitor():
         if len(result.stdout) > 262144:
             raise ValueError("Report exceeds limit")
         report = validate(json.loads(result.stdout))
-        age = (datetime.now(timezone.utc) - datetime.fromisoformat(report["reportedAt"].replace("Z", "+00:00"))).total_seconds()
+        stamp = datetime.fromisoformat(report["reportedAt"].replace("Z", "+00:00"))
+        age = (datetime.now(timezone.utc) - stamp).total_seconds()
+        if not snapshot_from_start(stamp, browser_started_at):
+            REPORT.unlink(missing_ok=True)
+            monitor_log("waiting for a snapshot from the current browser start")
+            return
     except ReportValidationError as error:
         REPORT.unlink(missing_ok=True)
         monitor_log("native snapshot rejected: " + error.code)
@@ -121,6 +127,12 @@ def publish_monitor():
         monitor_log("could not publish validated snapshot")
         return
     monitor_log(snapshot_readiness(report, age))
+
+
+def snapshot_from_start(stamp, started_at):
+    # A snapshot from an earlier browser process is not current, even if its
+    # normal three-minute freshness window has not elapsed. Never delete it.
+    return started_at is not None and stamp >= started_at
 
 
 def snapshot_readiness(report, age):
@@ -308,7 +320,7 @@ def upgrade_check_url(options, manifest_path=None, marker=None):
 
 
 def main():
-    global reporter_expected
+    global reporter_expected, browser_started_at
     signal.signal(signal.SIGTERM, stop_requested)
     signal.signal(signal.SIGINT, stop_requested)
     STATUS.unlink(missing_ok=True)
@@ -348,6 +360,7 @@ def main():
     if check_url:
         log("Opening one-time local extension upgrade check")
         args.append(check_url)
+    browser_started_at = datetime.now(timezone.utc)
     start(CHROMIUM, args, browser_user=True, session_bus=True)
     reporter_expected = options.get("mqtt_reporting") is True
     restart_budget = ReporterRestartBudget()
