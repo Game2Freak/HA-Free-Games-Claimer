@@ -21,7 +21,7 @@ In Home Assistant OS or a Supervisor-enabled installation, open Settings → App
 - Persistent Chromium, manual authentication and user-controlled extension settings.
 - Administrator-only Ingress/noVNC access; optional password-protected direct VNC on a trusted LAN/VPN, with configurable host port and screen resolution.
 - Beta: opt-in local heartbeat, last/next check, observed store login/check/claim status, confirmed count and recent library history.
-- Beta.26 candidate (not released): reject snapshots from earlier Chromium starts even if recently written; final monitored candidate, no new features or migration.
+- Beta.26: reject snapshots from earlier Chromium starts even if recently written; final monitored candidate, no new features or migration.
 - Beta.25: explicit font configuration, Openbox menu fallback, configurable VNC verbosity, longer worker readiness grace, bounded optional MQTT reporter recovery and desktop health details.
 - Beta.24: live upstream source-drift diagnostics, local storage/recovery diagnostics, optional source-change and low-space alerts, and [backup and stable-promotion guidance](RECOVERY.md).
 - Beta.23: read-only upstream source compatibility review with separate pinned baseline and advisory default-branch checks.

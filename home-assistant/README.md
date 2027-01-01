@@ -115,4 +115,4 @@ New optional rows: `sensor.free_games_beta_upstream_source_status` and `sensor.f
 
 Beta.25 adds bounded MQTT reporter process recovery and desktop health detail, with no new Home Assistant entity or notification category. Existing notification instances and optional Beta.24 source/low-space categories remain compatible. A temporary feed loss may still occur during reporter recovery; existing debounce applies.
 
-Beta.26 candidate tightens the startup feed boundary without new entities or blueprint changes. Existing monitoring recovery alerts still debounce temporary startup loss.
+Beta.26 tightens the startup feed boundary without new entities or blueprint changes. Existing monitoring recovery alerts still debounce temporary startup loss.
