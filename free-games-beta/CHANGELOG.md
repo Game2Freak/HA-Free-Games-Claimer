@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.25 (candidate, not released)
+## 0.2.0-beta.25
 
 - Install and check fontconfig explicitly; pass known configuration paths; provide a minimal missing Openbox menu include only if no distro file exists.
 - Reduce VNC information logging by default with `verbose_vnc_logs` to restore detail; retain process exit reporting and authentication, loopback and network policy.

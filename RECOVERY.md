@@ -22,6 +22,6 @@ Beta.24's local storage status measures free space on the add-on data volume (lo
 - Review dependencies, extension distribution, options and translations; preserve the stable slug, existing profile and settings. Do not blindly merge the beta branch into main or replace the official extension with a different identity.
 - Test ARM64 and AMD64, retain rollback artifacts, document any migration, and obtain explicit approval before publishing stable.
 
-## Beta.25 candidate: optional reporter process recovery
+## Beta.25: optional reporter process recovery
 
 With MQTT enabled the desktop supervisor attempts up to three process restarts after 30, 60, and 120 seconds on unexpected exits or spawn failure, then leaves the desktop running. A restart can temporarily interrupt reporting; claim history is still deduplicated by its existing database. The Ingress health page shows attempts during this startup. This does not restart Chromium or run stores, and does not restore a backup, repair storage, or migrate a profile. If recovery is exhausted, inspect logs and arrange a safe add-on restart after any claim run. Normal MQTT reconnect behaviour is unchanged.
