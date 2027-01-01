@@ -1,5 +1,5 @@
 name: Free Games Browser
-version: "0.1.4"
+version: "0.2.0"
 slug: free_games_desktop
 description: Persistent Chromium desktop for the Free Game Claimer browser extension.
 url: https://github.com/Game2Freak/HA-Free-Games-Claimer
@@ -23,8 +23,10 @@ options:
   vnc_password: ""
   desktop_width: 1280
   desktop_height: 800
+  verbose_vnc_logs: false
 schema:
   direct_vnc: bool
   vnc_password: password
   desktop_width: int(640,2560)
   desktop_height: int(480,1600)
+  verbose_vnc_logs: bool

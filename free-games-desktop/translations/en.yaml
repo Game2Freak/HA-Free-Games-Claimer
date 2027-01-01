@@ -1,0 +1,18 @@
+configuration:
+  direct_vnc:
+    name: Enable direct VNC access
+    description: Allow a native VNC client to control the same desktop as the Web UI. Off by default. Requires a unique password and an unused host port in Network. Use only on a trusted LAN or VPN; VNC is not encrypted. Save and restart to apply.
+  vnc_password:
+    name: Direct VNC password
+    description: Required only when direct VNC is enabled. Set a unique randomly generated password of exactly eight ASCII letters or digits, different from your Home Assistant and game-store passwords. Blank by default. Save and restart to apply.
+  desktop_width:
+    name: Desktop width (pixels)
+    description: Horizontal size of the browser desktop for both Web UI and direct VNC. Default 1280; allowed 640–2560. Save and restart to apply.
+  desktop_height:
+    name: Desktop height (pixels)
+    description: Vertical size of the browser desktop for both Web UI and direct VNC. Default 800; allowed 480–1600. Save and restart to apply.
+  verbose_vnc_logs:
+    name: Detailed VNC logs
+    description: Off by default. Reduce routine VNC startup chatter; enable temporarily when diagnosing VNC connections. Process exit and add-on errors remain logged. Save and restart to apply.
+network:
+  5901/tcp: "Optional direct VNC host port — disabled by default; try 5905 for stable on a trusted LAN or VPN. Ingress does not require this port."
