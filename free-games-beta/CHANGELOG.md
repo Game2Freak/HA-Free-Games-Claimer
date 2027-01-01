@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-beta.26 (candidate, not released)
+
+- Reject persisted native snapshots timestamped before the current Chromium startup, even if within the normal freshness window. No deletion of private browser snapshots or credentials, no synthetic claim or schedule events.
+- Add startup-boundary regression tests; retain all options, entities, histories, claiming logic, and reviewed upstream pin. Planned final monitored candidate; runtime acceptance remains required.
+
 ## 0.2.0-beta.25
 
 - Install and check fontconfig explicitly; pass known configuration paths; provide a minimal missing Openbox menu include only if no distro file exists.
