@@ -5,3 +5,7 @@ The stable channel preserves its official browser-store extension, slug and pers
 ## Candidate validation — 1 January 2027
 
 [Repository 53176148680](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53176148680) and [PR 53176174853](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53176174853) passed static and both native ARM64/AMD64 builds, including mocked startup configuration tests. No live stable installation initiated. Merge only on explicit approval; source-build add-on will be advertised at 0.2.0 after merge (no registry publication required). Stable version 0.1.4 remains installed and available until then. Do not run simultaneous claiming.
+
+## Published — 1 January 2027
+
+PR #24 merged at `1aace54be231d4524d23dcf63d862f87e76b1249`; [post-merge validation 53184830639](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53184830639) passed. Stable 0.2.0 is published via the source-build repository; no live installation initiated. Existing stable 0.1.4 and monitored profiles remain separate. User authorised publication after validation without additional confirmation; do not automatically install. Feature development concludes after live acceptance; maintenance releases only.
