@@ -9,3 +9,7 @@ The stable channel preserves its official browser-store extension, slug and pers
 ## Published — 1 January 2027
 
 PR #24 merged at `1aace54be231d4524d23dcf63d862f87e76b1249`; [post-merge validation 53184830639](https://github.com/Game2Freak/HA-Free-Games-Claimer/actions/runs/53184830639) passed. Stable 0.2.0 is published via the source-build repository; no live installation initiated. Existing stable 0.1.4 and monitored profiles remain separate. User authorised publication after validation without additional confirmation; do not automatically install. Feature development concludes after live acceptance; maintenance releases only.
+
+## Installation confirmation — 1 January 2027
+
+Home Assistant confirmed installed stable 0.2.0, current, auto-updates off. Supervisor local ARM64 build finished and update succeeded at 19:19 GMT. Supervisor reported legacy build.yaml schema/deprecation warnings but built with defaults; this is a future maintenance task. Old stable local image cleaned up by Supervisor: use an app-inclusive backup and supported restore, not an assumed local image. No stable app runtime log in inspected window; authentication/desktop operation remain unverified. Monitored beta.26 separately installed and healthy. Feature development closed; maintenance releases only as justified.
