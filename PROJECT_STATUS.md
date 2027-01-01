@@ -20,3 +20,7 @@ Do not run claiming in both profiles. A mutually compatible automatic profile tr
 ## Published — 1 January 2027
 
 Stable 0.2.0 and monitored beta.26 are published, both passed native ARM64/AMD64. Beta.26 also passed anonymous pulls. User preference: publish validated releases without additional confirmation; do not initiate automatic live installs. Live acceptance pending, then maintenance mode; do not intentionally restart during claiming or migrate profiles.
+
+## Installation confirmation — 1 January 2027
+
+Both stable 0.2.0 and monitored beta.26 installed and current at 19:34 GMT. Beta startup boundary worked; worker revision 26 and full feed healthy, all six stores signed in/check OK, count 8/history retained. Stable local ARM64 build succeeded; stable runtime not tested. Next monitored check 2 January 07:17 GMT. Maintain current installation; feature-development phase closed, remaining live acceptance can be observed without forced restarts. See VALIDATION.md for limitations. Legacy stable build.yaml deprecation/schema warnings and non-fatal Chromium startup warnings are maintenance items, not proof of a functional failure.
